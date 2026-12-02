@@ -33,16 +33,16 @@ function Body() {
       {!data && !error && <Loading />}
       {data && (
         <>
-          <section aria-label="기간 합계" className="grid grid-cols-2 gap-px border border-erp-line bg-erp-line md:grid-cols-4">
+          <section aria-label="기간 합계" className="grid grid-cols-2 gap-px border border-ink bg-ink md:grid-cols-4">
             {[
               ['매출', `${formatWon(totals.revenue)}원`],
               ['환불', `${formatWon(totals.refunds)}원`],
               ['순매출', `${formatWon(totals.net)}원`],
               ['구매', `${totals.orders}건`],
             ].map(([label, value]) => (
-              <div key={label} className="flex flex-col gap-1.5 bg-white p-5">
-                <span className="text-[13px] text-erp-muted">{label}</span>
-                <span className="text-[28px] leading-[1.1] font-extrabold tracking-[-0.02em]">{value}</span>
+              <div key={label} className="flex flex-col gap-1.5 bg-surface p-5">
+                <span className="text-[13px] text-sub">{label}</span>
+                <span className="font-display text-[28px] leading-[1.1] font-bold tracking-[-0.02em]">{value}</span>
               </div>
             ))}
           </section>
@@ -53,11 +53,11 @@ function Body() {
                 {[...data.daily].reverse().map((d) => (
                   <li key={d.day} className="flex flex-col gap-1">
                     <div className="flex items-baseline gap-3 text-sm">
-                      <span className={`w-16 ${MONO} text-erp-muted`}>{short(d.day)}</span>
-                      <span className="flex-1 text-erp-muted">{d.orders ? `구매 ${d.orders}건` : ''}</span>
+                      <span className={`w-16 ${MONO} text-sub`}>{short(d.day)}</span>
+                      <span className="flex-1 text-sub">{d.orders ? `구매 ${d.orders}건` : ''}</span>
                       <span className={`${MONO} font-semibold`}>{formatWon(d.revenue)}원</span>
                     </div>
-                    <div role="img" aria-label={`${short(d.day)} 매출 ${formatWon(d.revenue)}원`} className="h-2 bg-erp-ground">
+                    <div role="img" aria-label={`${short(d.day)} 매출 ${formatWon(d.revenue)}원`} className="h-2 bg-soft">
                       <div className="h-2 bg-ink" style={{ width: `${(d.revenue / top) * 100}%` }} />
                     </div>
                   </li>
@@ -89,15 +89,15 @@ function Body() {
                           <td className={`${TD} ${MONO} text-right`}>{p.fitting_requests}</td>
                           <td className={`${TD} ${MONO} text-right`}>{p.purchases}</td>
                           <td className={`${TD} ${MONO} text-right font-semibold`}>{formatWon(p.revenue)}</td>
-                          <td className={`${TD} ${MONO} text-right text-erp-muted`}>{p.view_to_purchase == null ? '—' : `${p.view_to_purchase}%`}</td>
-                          <td className={`${TD} ${MONO} text-right text-erp-muted`}>{p.fitting_to_purchase == null ? '—' : `${p.fitting_to_purchase}%`}</td>
+                          <td className={`${TD} ${MONO} text-right text-sub`}>{p.view_to_purchase == null ? '—' : `${p.view_to_purchase}%`}</td>
+                          <td className={`${TD} ${MONO} text-right text-sub`}>{p.fitting_to_purchase == null ? '—' : `${p.fitting_to_purchase}%`}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </TableBox>
               )}
-              <p className="m-0 border-t border-erp-line px-6 py-3 text-xs text-erp-muted">조회 수는 손님 화면에 조회 기록(track_event)을 붙인 뒤부터 쌓여요.</p>
+              <p className="m-0 -mt-px border-t border-ink px-6 py-3 text-xs text-sub">조회 수는 손님 화면에 조회 기록(track_event)을 붙인 뒤부터 쌓여요.</p>
             </Panel>
           </div>
         </>

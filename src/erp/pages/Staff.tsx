@@ -36,19 +36,19 @@ function Body() {
         <Panel title="직원 등록">
           <form onSubmit={add} className="flex flex-wrap items-end gap-3 px-6 pb-5">
             <div className="flex flex-col gap-1">
-              <label htmlFor="s-email" className="text-xs font-medium text-erp-muted">
+              <label htmlFor="s-email" className="text-xs font-medium text-sub">
                 이메일
               </label>
               <input id="s-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={`${INPUT} w-64`} />
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor="s-name" className="text-xs font-medium text-erp-muted">
+              <label htmlFor="s-name" className="text-xs font-medium text-sub">
                 이름
               </label>
               <input id="s-name" value={name} onChange={(e) => setName(e.target.value)} className={`${INPUT} w-40`} />
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor="s-role" className="text-xs font-medium text-erp-muted">
+              <label htmlFor="s-role" className="text-xs font-medium text-sub">
                 역할
               </label>
               <select id="s-role" value={role} onChange={(e) => setRole(e.target.value as Role)} className={INPUT}>
@@ -63,7 +63,7 @@ function Body() {
               {busy === 'add' ? '등록 중…' : '등록'}
             </button>
           </form>
-          <p className="m-0 border-t border-erp-line px-6 py-3 text-xs text-erp-muted">
+          <p className="m-0 border-t border-ink px-6 py-3 text-xs text-sub">
             먼저 Supabase 대시보드 → Authentication → Add user에서 계정을 만든 뒤(Auto Confirm 켜기), 그 이메일로 등록하세요. 비밀번호는 본인이 정합니다.
           </p>
         </Panel>
@@ -92,9 +92,9 @@ function Body() {
                   <tr key={s.user_id}>
                     <td className={TD}>
                       {s.display_name || '—'}
-                      {s.user_id === me.user_id && <span className="ml-2 text-xs text-erp-muted">나</span>}
+                      {s.user_id === me.user_id && <span className="ml-2 text-xs text-sub">나</span>}
                     </td>
-                    <td className={`${TD} ${MONO} text-[13px]`}>{s.email}</td>
+                    <td className={`${TD} ${MONO} text-[13px] normal-case`}>{s.email}</td>
                     <td className={TD}>
                       {owner ? (
                         <select
@@ -129,7 +129,7 @@ function Body() {
                         )}
                       </div>
                     </td>
-                    <td className={`${TD} ${MONO} text-[13px] text-erp-muted`}>{seoulStamp(s.created_at)}</td>
+                    <td className={`${TD} ${MONO} text-[13px] text-sub`}>{seoulStamp(s.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -137,7 +137,7 @@ function Body() {
           </TableBox>
         )}
       </Panel>
-      {!owner && <p className="m-0 text-xs text-erp-muted">직원 등록과 역할 변경은 owner만 할 수 있어요.</p>}
+      {!owner && <p className="m-0 text-xs text-sub">직원 등록과 역할 변경은 owner만 할 수 있어요.</p>}
     </>
   )
 }

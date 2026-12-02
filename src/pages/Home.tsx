@@ -13,24 +13,10 @@ import {
   Screen,
   SectionHeader,
   StatTile,
+  Thumb,
   TopBar,
 } from '../ui'
-import decoHeroA from '../assets/figma/deco-hero-a-602c2.svg'
-import decoHeroB from '../assets/figma/deco-hero-b-55d92.svg'
-import ringBlack from '../assets/figma/thumb-ring-black-93641.svg'
-import ringBeige from '../assets/figma/thumb-ring-beige-84158.svg'
-import ringWhite from '../assets/figma/thumb-ring-white-53a98.svg'
-
-const RING: Record<string, string> = { 블랙: ringBlack, 베이지: ringBeige, 화이트: ringWhite }
-
-function HeroThumb({ p }: { p: Product }) {
-  if (p.image_url) return <img src={p.image_url} alt={p.name} className="size-16 rounded-2xl object-cover ring-2 ring-white" />
-  return (
-    <div className="relative size-16 shrink-0">
-      <img src={RING[p.color ?? ''] ?? ringBlack} alt={p.name} className="absolute inset-[-3.13%] block size-[106.25%] max-w-none" />
-    </div>
-  )
-}
+import heroStore from '../assets/bs/hero-store-59d21.png'
 
 export default function Home() {
   const { products, isOnline, online, orders, seen, now, reload } = useLive()
@@ -47,13 +33,13 @@ export default function Home() {
   const updated = ago === null ? '—' : ago < 3 ? '방금' : `${ago}초 전`
 
   return (
-    <Screen className="md:gap-6 md:pt-6">
+    <Screen className="lg:gap-6">
       <TopBar />
 
-      {/* check-in hero */}
-      <section className="relative flex w-full flex-col gap-3 overflow-hidden rounded-3xl bg-ink p-5 shadow-md md:gap-5 md:p-8">
-        <img src={decoHeroA} alt="" className="pointer-events-none absolute top-[-120px] right-[-80px] size-[240px] max-w-none" />
-        <img src={decoHeroB} alt="" className="pointer-events-none absolute top-10 right-[120px] size-[160px] max-w-none" />
+      {/* check-in hero: 매장 사진 위에 58% 검정 */}
+      <section className="relative flex h-[260px] w-full flex-col justify-between gap-5 overflow-hidden border border-ink bg-ink p-5 md:h-[320px] md:p-8 lg:h-[380px]">
+        <img src={heroStore} alt="" className="pointer-events-none absolute inset-0 size-full object-cover" />
+        <div className="pointer-events-none absolute inset-0 bg-black/58" />
         <div className="relative flex w-full items-center">
           <OnlinePill count={online.length} />
           <div className="flex-1" />
@@ -62,13 +48,13 @@ export default function Home() {
           </Button>
         </div>
         <div className="relative flex w-full items-end gap-4">
-          <div className="flex min-w-0 flex-1 flex-col gap-1 md:pt-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="t-meta text-faint">지금 앞에 걸린 옷</span>
             <span className="t-title text-white">{online.length > 0 ? `${online.length}벌이 인식됐어요` : '옷을 찾고 있어요'}</span>
           </div>
           <div className="hidden gap-2 md:flex">
             {online.slice(0, 3).map((p) => (
-              <HeroThumb key={p.id} p={p} />
+              <Thumb key={p.id} p={p} className="size-16 border-2 border-white" />
             ))}
           </div>
         </div>
@@ -92,7 +78,7 @@ export default function Home() {
         </Link>
       </div>
 
-      <div className="grid w-full gap-4 md:grid-cols-2 md:gap-6">
+      <div className="grid w-full gap-4 md:gap-6 lg:grid-cols-2">
         <div className="flex flex-col gap-4 md:gap-6">
           <div className="flex w-full gap-3">
             <StatTile icon="door" value="FR-03" label="피팅룸" to="/fitting" />
@@ -106,7 +92,7 @@ export default function Home() {
               <OrderCard order={myOrder} product={myProduct} />
             ) : (
               <Card className="flex items-center gap-3 p-5">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-bg">
+                <span className="flex size-10 shrink-0 items-center justify-center">
                   <img src={icons.iconBagMuted} alt="" className="size-5" />
                 </span>
                 <span className="t-body text-sub">진행 중인 주문이 없어요</span>
@@ -124,7 +110,7 @@ export default function Home() {
       </div>
 
       <AdminLink />
-      <p className="t-meta -mt-2 text-center text-faint">이 기기 토큰 · {deviceLabel()}</p>
+      <p className="t-meta -mt-2 text-center text-faint normal-case">이 기기 토큰 · {deviceLabel()}</p>
     </Screen>
   )
 }

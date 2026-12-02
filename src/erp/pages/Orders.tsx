@@ -79,7 +79,7 @@ function CloseForm({ action, busy, onSubmit, onCancel }: { action: 'cancel' | 'r
   const label = action === 'cancel' ? '취소' : '환불'
   return (
     <form onSubmit={submit} className="flex flex-wrap items-center gap-2 py-2">
-      <label className="text-xs text-erp-muted" htmlFor="close-note">
+      <label className="text-xs text-sub" htmlFor="close-note">
         {label} 사유 (선택, 직원만 봄)
       </label>
       <input id="close-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className={`${INPUT} min-w-0 flex-1`} />
@@ -113,7 +113,7 @@ export default function Orders() {
       <ErrorBox message={error} />
       <Tabs label="주문 상태" value={tab} options={TABS} onChange={setTab} />
       {tab !== 'open' && (
-        <div className="flex items-center gap-1 text-[13px] text-erp-muted">
+        <div className="flex items-center gap-1 text-[13px] text-sub">
           <button type="button" aria-label="이전 날" onClick={() => setDay(shiftDay(day, -1))} className={BTN_QUIET}>
             ◀
           </button>
@@ -153,7 +153,7 @@ export default function Orders() {
                   return (
                     <tr key={o.id}>
                       <td className={`${TD} ${MONO} font-semibold`}>{o.pickup_code}</td>
-                      <td className={`${TD} text-erp-muted`}>{o.type === 'purchase' ? '구매' : '피팅'}</td>
+                      <td className={`${TD} text-sub`}>{o.type === 'purchase' ? '구매' : '피팅'}</td>
                       <td className={TD}>
                         <div className="flex flex-col">
                           <span>
@@ -161,7 +161,7 @@ export default function Orders() {
                             {o.size ? ` · ${o.size}` : ''}
                           </span>
                           {o.notes.map((n, i) => (
-                            <span key={i} className="text-xs text-erp-muted">
+                            <span key={i} className="text-xs text-sub">
                               {n.action === 'cancel' ? '취소' : n.action === 'refund' ? '환불' : '메모'} 사유: {n.note}
                             </span>
                           ))}
@@ -176,7 +176,7 @@ export default function Orders() {
                         </div>
                       </td>
                       <td className={`${TD} ${MONO} text-right`}>{o.type === 'purchase' ? `${formatWon(o.amount)}원` : '—'}</td>
-                      <td className={`${TD} ${MONO} text-erp-muted`}>{seoulTime(o.created_at)}</td>
+                      <td className={`${TD} ${MONO} text-sub`}>{seoulTime(o.created_at)}</td>
                       <td className={TD}>
                         <Badge tone={s.tone}>{s.label}</Badge>
                       </td>

@@ -4,13 +4,9 @@ import { STATUS_LABEL, won, type Order } from '../lib'
 import { useLive } from '../live'
 import { BackBar, Button, FITTING_ROOM, FITTING_SPOT, InfoRow, PICKUP_DESK, Screen, StatusBadge } from '../ui'
 
-import iconCheck from '../assets/figma/icon-check-0317c.svg'
-import iconBell from '../assets/figma/icon-bell-c3fb2.svg'
-import stepCircleActive from '../assets/figma/step-circle-active-327c8.svg'
-import perforation from '../assets/figma/perforation-8dac7.svg'
-import perforationMd from '../assets/figma/perforation-md-204f1.svg'
-import perforationLg from '../assets/figma/perforation-lg-af767.svg'
-import notch from '../assets/figma/notch-c00b3.svg'
+import iconCheck from '../assets/bs/icon-check-b7603.svg'
+import iconBell from '../assets/bs/icon-bell-20-3568e.svg'
+import stepCircleActive from '../assets/bs/step-active-ea445.svg'
 
 /** 피팅 예상 대기: 앞 팀당 약 2분 */
 const MIN_PER_TEAM = 2
@@ -59,21 +55,21 @@ export default function OrderPage() {
         : null
 
   return (
-    <Screen className="min-h-dvh md:gap-6 md:pt-6">
+    <Screen className="lg:gap-6">
       <BackBar title={purchase ? '픽업 번호' : '피팅하기'} to="/" />
 
-      {notice && <CompletionNotice {...notice} className="flex md:hidden" />}
+      {notice && <CompletionNotice {...notice} className="flex lg:hidden" />}
 
-      <div className="flex w-full flex-col md:flex-row md:items-start md:gap-6">
+      <div className="flex w-full flex-col lg:flex-row lg:items-start lg:gap-6">
         {/* column A: 티켓 */}
-        <div className="flex w-full min-w-0 flex-col md:min-w-[300px] md:flex-1">
-          <div className="relative flex w-full flex-col overflow-clip rounded-3xl bg-surface shadow-md">
+        <div className="flex w-full min-w-0 flex-col lg:min-w-[300px] lg:flex-1">
+          <div className="relative flex w-full flex-col overflow-clip border border-ink bg-surface">
             <div className="flex w-full flex-col items-center gap-2 px-6 pt-6 pb-4">
               <span className="t-meta text-sub">{purchase ? '픽업 번호' : '피팅 번호'}</span>
               <span className="t-display w-full text-center">{o.pickup_code}</span>
               <StatusBadge type={o.type} status={o.status} label={STATUS_LABEL[o.type][o.status]} />
               {queue && <p className="t-body text-center text-sub">{queue}</p>}
-              <div className="w-full md:hidden">
+              <div className="w-full lg:hidden">
                 <StepProgress type={o.type} status={o.status} />
               </div>
             </div>
@@ -100,9 +96,9 @@ export default function OrderPage() {
         </div>
 
         {/* column B: 태블릿·데스크톱 전용 (알림 · 진행 카드 · 닫기) */}
-        <div className="hidden min-w-[300px] flex-1 flex-col gap-6 md:flex">
+        <div className="hidden min-w-[300px] flex-1 flex-col gap-6 lg:flex">
           {notice && <CompletionNotice {...notice} className="flex" />}
-          <div className="w-full rounded-3xl bg-surface px-6 pt-5 pb-4 shadow-card">
+          <div className="w-full border border-ink bg-surface px-6 pt-5 pb-4">
             <StepProgress type={o.type} status={o.status} />
           </div>
           <Button variant="secondary" className="w-full" onClick={close}>
@@ -112,7 +108,7 @@ export default function OrderPage() {
       </div>
 
       {/* 모바일 하단 바 */}
-      <div className="mt-auto -mb-2 w-full md:hidden">
+      <div className="mt-auto -mb-2 w-full pt-4 lg:hidden">
         <Button variant="secondary" className="w-full" onClick={close}>
           닫기
         </Button>
@@ -131,18 +127,18 @@ function StepProgress({ type, status }: { type: Order['type']; status: Order['st
           <Fragment key={label}>
             {i > 0 && (
               <li aria-hidden className="flex h-6 min-w-px flex-1 items-center">
-                <span className={`h-0.5 flex-1 rounded-full ${n <= now ? 'bg-brand' : 'bg-line'}`} />
+                <span className={`h-0.5 flex-1 ${n <= now ? 'bg-ink' : 'bg-line'}`} />
               </li>
             )}
             <li aria-current={n === now ? 'step' : undefined} className="flex w-16 shrink-0 flex-col items-center gap-2">
               {n < now ? (
-                <span className="flex size-6 items-center justify-center rounded-full bg-brand">
+                <span className="flex size-6 items-center justify-center rounded-full bg-ink">
                   <img src={iconCheck} alt="" width={14} height={14} className="block size-3.5" />
                 </span>
               ) : n === now ? (
                 <img src={stepCircleActive} alt="" width={24} height={24} className="block size-6" />
               ) : (
-                <span className="size-6 rounded-full border-2 border-line bg-bg" />
+                <span className="size-6 rounded-full border-2 border-ink bg-surface" />
               )}
               <span className={`t-meta whitespace-nowrap ${n <= now ? 'text-ink' : 'text-faint'}`}>{label}</span>
             </li>
@@ -153,15 +149,11 @@ function StepProgress({ type, status }: { type: Order['type']; status: Order['st
   )
 }
 
-/** 티켓 절취선 + 좌우 홈. 절취선은 Figma가 화면 폭별로 내보낸 SVG를 그대로 쓴다 */
+/** 티켓 절취선: 6px 점선. 화면 폭에 따라 늘어나도 점선 간격이 변하지 않게 CSS로 그린다 */
 function Perforation() {
   return (
-    <div className="relative h-6 w-full shrink-0">
-      <img src={perforation} alt="" width={350} height={24} className="absolute inset-0 block size-full max-w-none md:hidden" />
-      <img src={perforationMd} alt="" width={340} height={24} className="absolute inset-0 hidden size-full max-w-none md:block lg:hidden" />
-      <img src={perforationLg} alt="" width={588} height={24} className="absolute inset-0 hidden size-full max-w-none lg:block" />
-      <img src={notch} alt="" width={24} height={24} className="absolute top-0 -left-3 block size-6 max-w-none" />
-      <img src={notch} alt="" width={24} height={24} className="absolute top-0 -right-3 block size-6 max-w-none" />
+    <div aria-hidden className="relative h-6 w-full shrink-0">
+      <span className="absolute inset-x-4 top-[10px] h-0.5 bg-[repeating-linear-gradient(90deg,var(--color-ink)_0_6px,transparent_6px_12px)]" />
     </div>
   )
 }
@@ -174,18 +166,18 @@ function Barcode({ code }: { code: string }) {
           <span key={i} className={`h-12 shrink-0 ${BAR_W[w]} ${i % 2 === 0 ? 'bg-ink' : ''}`} />
         ))}
       </div>
-      <span className="t-meta text-center text-sub">{code}</span>
+      <span className="t-meta text-center font-display text-sub">{code}</span>
     </div>
   )
 }
 
 function CompletionNotice({ title, body, className = '' }: { title: string; body: string; className?: string }) {
   return (
-    <div role="status" className={`w-full items-center gap-3 rounded-2xl bg-ok-soft p-4 ${className}`}>
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface">
+    <div role="status" className={`w-full items-center gap-3 bg-soft p-4 ${className}`}>
+      <span className="flex size-10 shrink-0 items-center justify-center border border-ink bg-surface">
         <img src={iconBell} alt="" width={20} height={20} className="block size-5" />
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1 text-ok-text">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 text-ink">
         <span className="t-body-strong">{title}</span>
         <span className="t-meta">{body}</span>
       </div>
@@ -196,7 +188,7 @@ function CompletionNotice({ title, body, className = '' }: { title: string; body
 /** 장소 행 값: 눌러서 피팅룸·픽업 데스크 화면으로 */
 function PlaceLink({ to, children }: { to: string; children: string }) {
   return (
-    <Link to={to} className="text-brand underline-offset-2 active:underline">
+    <Link to={to} className="underline underline-offset-2">
       {children} ›
     </Link>
   )

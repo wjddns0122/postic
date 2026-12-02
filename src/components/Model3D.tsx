@@ -32,7 +32,7 @@ export function ProductHero({ p: product, className }: { p: Product; className: 
           <button
             onClick={open3D}
             disabled={state === 'loading'}
-            className="t-meta absolute right-4 bottom-4 flex items-center gap-2 rounded-full bg-surface/95 px-3 py-2 text-ink shadow-md active:opacity-80"
+            className="t-meta absolute right-4 bottom-4 flex items-center gap-2 border border-ink bg-surface px-3 py-2 text-ink uppercase active:opacity-80"
           >
             {state === 'loading' ? (
               <span className="spin size-3.5 rounded-full border-2 border-ink border-t-transparent" />
@@ -47,7 +47,7 @@ export function ProductHero({ p: product, className }: { p: Product; className: 
   }
 
   return (
-    <div className={`relative overflow-hidden rounded-2xl ${STUDIO_BG} ${className}`}>
+    <div className={`relative overflow-hidden ${STUDIO_BG} ${className}`}>
       <model-viewer
         src={p.model_url}
         ios-src={p.model_usdz_url ?? undefined}
@@ -67,7 +67,7 @@ export function ProductHero({ p: product, className }: { p: Product; className: 
       >
         <button
           slot="ar-button"
-          className="t-meta absolute right-4 bottom-4 flex items-center gap-2 rounded-full bg-ink px-3 py-2 text-white shadow-md active:opacity-80"
+          className="t-meta absolute right-4 bottom-4 flex items-center gap-2 bg-ink px-3 py-2 text-white uppercase active:opacity-80"
         >
           <Cube light />내 공간에 놓아보기
         </button>
@@ -105,7 +105,7 @@ function TurnCard({ front, back, name, className }: { front: string; back: strin
 
   return (
     <div
-      className={`relative cursor-grab touch-pan-y overflow-hidden rounded-2xl select-none ${STUDIO_BG} ${className}`}
+      className={`relative cursor-grab touch-pan-y overflow-hidden select-none ${STUDIO_BG} ${className}`}
       style={{ perspective: 1400 }}
       onPointerDown={down}
       onPointerMove={move}
@@ -132,7 +132,7 @@ function TurnCard({ front, back, name, className }: { front: string; back: strin
           style={{ transform: 'rotateY(180deg)' }}
         />
       </div>
-      <span className="t-meta pointer-events-none absolute right-4 bottom-4 flex items-center gap-2 rounded-full bg-surface/95 px-3 py-2 text-ink shadow-md">
+      <span className="t-meta pointer-events-none absolute right-4 bottom-4 flex items-center gap-2 border border-ink bg-surface px-3 py-2 text-ink">
         <Turn />
         {showingBack ? '뒷면 · 눌러서 앞면' : '돌려보기'}
       </span>

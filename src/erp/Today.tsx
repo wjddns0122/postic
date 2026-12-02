@@ -55,11 +55,11 @@ export function Today({ me }: { me: Me }) {
 
   if (!data) {
     return error ? (
-      <p role="alert" className="m-0 text-sm text-erp-critical">
+      <p role="alert" className="m-0 text-sm text-critical-text">
         {error}
       </p>
     ) : (
-      <p className="m-0 text-sm text-erp-muted">불러오는 중…</p>
+      <p className="m-0 text-sm text-sub">불러오는 중…</p>
     )
   }
 

@@ -20,9 +20,9 @@ const MIN_PER_TEAM = 2
 
 function StateBadge({ ok, label }: { ok: boolean; label: string }) {
   return (
-    <span className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1 ${ok ? 'bg-ok-soft' : 'bg-caution-soft'}`}>
+    <span className={`flex shrink-0 items-center gap-2 px-3 py-1 ${ok ? 'bg-soft' : 'bg-caution-soft'}`}>
       <span className={`pulse-dot size-2 rounded-full ${ok ? 'bg-ok' : 'bg-caution'}`} />
-      <span className={`t-meta ${ok ? 'text-ok-text' : 'text-caution-text'}`}>{label}</span>
+      <span className={`t-meta ${ok ? 'text-ink' : 'text-caution-text'}`}>{label}</span>
     </span>
   )
 }
@@ -31,8 +31,8 @@ function Steps({ items }: { items: string[] }) {
   return (
     <Card className="flex flex-col px-5 py-2">
       {items.map((t, i) => (
-        <div key={t} className={`flex items-center gap-3 py-3 ${i < items.length - 1 ? 'border-b border-line' : ''}`}>
-          <span className="t-meta flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">{i + 1}</span>
+        <div key={t} className={`flex items-center gap-3 py-3 ${i < items.length - 1 ? 'border-b border-ink' : ''}`}>
+          <span className="t-meta flex size-6 shrink-0 items-center justify-center bg-soft font-display text-ink">{i + 1}</span>
           <span className="t-body">{t}</span>
         </div>
       ))}
@@ -43,7 +43,7 @@ function Steps({ items }: { items: string[] }) {
 function EmptyCard({ text }: { text: string }) {
   return (
     <Card className="flex items-center gap-3 p-5">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-bg">
+      <span className="flex size-10 shrink-0 items-center justify-center">
         <img src={icons.iconBagMuted} alt="" className="size-5" />
       </span>
       <span className="t-body text-sub">{text}</span>
@@ -70,9 +70,9 @@ export function FittingPage() {
   const wait = queue === 0 ? '바로 입장' : `약 ${queue * MIN_PER_TEAM}분`
 
   return (
-    <Screen className="md:gap-6 md:pt-6">
+    <Screen className="lg:gap-6">
       <BackBar title="피팅룸" />
-      <div className="grid w-full gap-4 md:grid-cols-2 md:gap-6">
+      <div className="grid w-full gap-4 lg:grid-cols-2 lg:gap-6">
         <div className="flex flex-col gap-4 md:gap-6">
           <PromoCard
             big
@@ -125,9 +125,9 @@ export function PickupPage() {
   const ready = count('ready')
 
   return (
-    <Screen className="md:gap-6 md:pt-6">
+    <Screen className="lg:gap-6">
       <BackBar title="픽업 데스크" />
-      <div className="grid w-full gap-4 md:grid-cols-2 md:gap-6">
+      <div className="grid w-full gap-4 lg:grid-cols-2 lg:gap-6">
         <div className="flex flex-col gap-4 md:gap-6">
           <PromoCard
             big

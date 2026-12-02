@@ -40,7 +40,7 @@ function Away({ threshold }: { threshold: number }) {
 
   return (
     <Panel title="자리 비움" meta="게이트가 살아 있던 분 중 태그가 안 잡히거나 약했던 시간">
-      <div className="flex flex-wrap items-center gap-3 px-6 pb-4 text-[13px] text-erp-muted">
+      <div className="flex flex-wrap items-center gap-3 px-6 pb-4 text-[13px] text-sub">
         <button type="button" aria-label="이전 날" onClick={() => setDay(shiftDay(day, -1))} className={BTN_QUIET}>
           ◀
         </button>
@@ -81,7 +81,7 @@ function Away({ threshold }: { threshold: number }) {
                   <td className={`${TD} ${MONO} text-right`}>{r.seen_minutes}분</td>
                   <td className={`${TD} ${MONO} text-right font-semibold`}>{r.away_minutes}분</td>
                   <td className={`${TD} ${MONO} text-right`}>{r.away_count}회</td>
-                  <td className={`${TD} ${MONO} text-right text-erp-muted`}>{r.avg_rssi == null ? '—' : `${r.avg_rssi} dBm`}</td>
+                  <td className={`${TD} ${MONO} text-right text-sub`}>{r.avg_rssi == null ? '—' : `${r.avg_rssi} dBm`}</td>
                 </tr>
               ))}
             </tbody>
@@ -105,17 +105,17 @@ export default function Tags() {
       {!data && !error && <Loading />}
       {data && (
         <>
-          <section aria-label="게이트" className="grid grid-cols-2 gap-px border border-erp-line bg-erp-line md:grid-cols-4">
+          <section aria-label="게이트" className="grid grid-cols-2 gap-px border border-ink bg-ink md:grid-cols-4">
             {[
               { label: '게이트', value: data.gateway.name ?? '—', note: data.gateway.alive ? '수신 중' : '끊김', tone: data.gateway.alive ? 'signal' : 'critical' },
               { label: '마지막 수신', value: data.gateway.last ? seoulStamp(data.gateway.last) : '—', note: `누적 ${data.gateway.count.toLocaleString('ko-KR')}회` },
               { label: '태그 감지', value: `${online}/${tagged}`, note: `유지 ${data.settings.online_seconds}초 기준` },
               { label: '신호 기준', value: `${data.settings.rssi_threshold} dBm`, note: '설정에서 바꿔요' },
             ].map((c) => (
-              <div key={c.label} className="flex flex-col gap-1.5 bg-white p-5">
-                <span className="text-[13px] text-erp-muted">{c.label}</span>
+              <div key={c.label} className="flex flex-col gap-1.5 bg-surface p-5">
+                <span className="text-[13px] text-sub">{c.label}</span>
                 <span className={`${MONO} text-xl font-semibold`}>{c.value}</span>
-                {c.tone ? <Badge tone={c.tone as 'signal' | 'critical'}>{c.note}</Badge> : <span className="text-[13px] text-erp-muted">{c.note}</span>}
+                {c.tone ? <Badge tone={c.tone as 'signal' | 'critical'}>{c.note}</Badge> : <span className="text-[13px] text-sub">{c.note}</span>}
               </div>
             ))}
           </section>
@@ -138,13 +138,13 @@ export default function Tags() {
                   <tbody>
                     {data.rows.map((r) => (
                       <tr key={r.key} className={r.online ? '' : 'opacity-60'}>
-                        <td className={TD}>{r.product ?? <span className="text-erp-muted">연결 안 됨</span>}</td>
+                        <td className={TD}>{r.product ?? <span className="text-sub">연결 안 됨</span>}</td>
                         <td className={TD}>
-                          <span className={`${MONO} border px-2 py-0.5 text-xs font-semibold ${r.online ? 'border-erp-signal' : 'border-dashed border-erp-line'}`}>{r.key}</span>
+                          <span className={`${MONO} border px-2 py-0.5 text-xs font-semibold ${r.online ? 'border-ink' : 'border-dashed border-faint text-faint'}`}>{r.key}</span>
                         </td>
                         <td className={`${TD} ${MONO} text-[13px]`}>{formatMac(r.mac)}</td>
                         <td className={`${TD} ${MONO} text-right text-[13px]`}>{r.rssi == null ? '—' : `${r.rssi} dBm`}</td>
-                        <td className={`${TD} ${MONO} text-[13px] text-erp-muted`}>{r.last_seen ? seoulStamp(r.last_seen) : '수신 기록 없음'}</td>
+                        <td className={`${TD} ${MONO} text-[13px] text-sub`}>{r.last_seen ? seoulStamp(r.last_seen) : '수신 기록 없음'}</td>
                         <td className={TD}>
                           {r.simulated ? <Badge tone="caution">시뮬레이션</Badge> : r.online ? <Badge tone="signal">감지됨</Badge> : <Badge tone="muted">감지 안 됨</Badge>}
                         </td>
@@ -156,7 +156,7 @@ export default function Tags() {
             )}
           </Panel>
 
-          {roleAtLeast(me.role, 'manager') ? <Away threshold={data.settings.rssi_threshold} /> : <p className="m-0 text-xs text-erp-muted">자리 비움 분석은 매니저 이상만 볼 수 있어요.</p>}
+          {roleAtLeast(me.role, 'manager') ? <Away threshold={data.settings.rssi_threshold} /> : <p className="m-0 text-xs text-sub">자리 비움 분석은 매니저 이상만 볼 수 있어요.</p>}
         </>
       )}
     </>

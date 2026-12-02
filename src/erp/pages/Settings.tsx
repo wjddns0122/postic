@@ -35,18 +35,18 @@ function Body() {
       <Panel title="태그 인식">
         <div className="grid gap-6 px-6 pb-6 md:grid-cols-2">
           <div className="flex flex-col gap-1">
-            <label htmlFor="rssi" className="text-xs font-medium text-erp-muted">
+            <label htmlFor="rssi" className="text-xs font-medium text-sub">
               신호 기준 (dBm, -100 ~ -30)
             </label>
             <input id="rssi" type="number" min={-100} max={-30} required value={rssi} onChange={(e) => setRssi(e.target.value)} className={`${INPUT} ${MONO}`} />
-            <p className="m-0 text-xs text-erp-muted">이보다 약한 신호는 "행거에 없음"으로 봐요. 높일수록(-60 등) 게이트 가까이 있어야 인식돼요.</p>
+            <p className="m-0 text-xs text-sub">이보다 약한 신호는 "행거에 없음"으로 봐요. 높일수록(-60 등) 게이트 가까이 있어야 인식돼요.</p>
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="online" className="text-xs font-medium text-erp-muted">
+            <label htmlFor="online" className="text-xs font-medium text-sub">
               인식 유지 시간 (초, 2 ~ 60)
             </label>
             <input id="online" type="number" min={2} max={60} required value={online} onChange={(e) => setOnline(e.target.value)} className={`${INPUT} ${MONO}`} />
-            <p className="m-0 text-xs text-erp-muted">마지막 수신 후 이 시간이 지나면 "감지 안 됨"으로 바뀌어요.</p>
+            <p className="m-0 text-xs text-sub">마지막 수신 후 이 시간이 지나면 "감지 안 됨"으로 바뀌어요.</p>
           </div>
         </div>
       </Panel>
@@ -55,7 +55,7 @@ function Body() {
           <input type="checkbox" checked={block} onChange={(e) => setBlock(e.target.checked)} className="mt-1.5" />
           <span className="flex flex-col gap-1">
             <span className="font-semibold">재고 0인 사이즈는 구매 막기</span>
-            <span className="text-xs text-erp-muted">
+            <span className="text-xs text-sub">
               켜면 품절 사이즈의 구매 주문이 막혀요. 지금 손님 화면은 이 안내 문구를 모르니, 손님 화면을 고친 뒤에 켜는 걸 권해요. 꺼져 있으면 재고가 음수가 될 수 있어요.
             </span>
           </span>
@@ -65,7 +65,7 @@ function Body() {
         <button type="submit" disabled={busy === 'save'} className={BTN_PRIMARY}>
           {busy === 'save' ? '저장 중…' : '저장'}
         </button>
-        {saved && <span role="status" className="text-sm text-erp-muted">저장했어요. 손님 화면과 게이트 판단에 바로 반영돼요.</span>}
+        {saved && <span role="status" className="text-sm text-sub">저장했어요. 손님 화면과 게이트 판단에 바로 반영돼요.</span>}
       </div>
     </form>
   )

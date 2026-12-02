@@ -1,4 +1,4 @@
-// ERP 화면 공통 부품 (DESIGN.md: 흰 종이·검은 잉크·헤어라인, 모서리 0, 컨트롤만 2px, 파랑은 인식·선택에만)
+// ERP 화면 공통 부품 (DESIGN.md Break-silence: 흰 바탕·검은 1px 선, 모서리 0, 파랑 없음, 영문 코드는 Oswald)
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Me } from './api'
 import { roleAtLeast, type Role } from './model'
@@ -10,21 +10,21 @@ export function useMe(): Me {
   return me
 }
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-erp-signal'
-export const BTN = `h-11 rounded-[2px] px-3 text-[13px] whitespace-nowrap disabled:opacity-50 ${FOCUS}`
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
+export const BTN = `h-11 px-3 text-[13px] whitespace-nowrap uppercase disabled:opacity-50 ${FOCUS}`
 export const BTN_PRIMARY = `${BTN} bg-ink px-4 font-semibold text-white hover:bg-black`
-export const BTN_LINE = `${BTN} border border-ink bg-white text-ink`
-export const BTN_QUIET = `${BTN} border border-erp-line bg-white text-ink`
-export const BTN_TEXT = `${BTN} text-erp-muted underline`
-export const INPUT = `h-11 rounded-[2px] border border-erp-line bg-white px-3 text-[15px] ${FOCUS}`
-export const MONO = 'font-erp-mono'
+export const BTN_LINE = `${BTN} border border-ink bg-surface text-ink`
+export const BTN_QUIET = `${BTN} bg-soft text-ink`
+export const BTN_TEXT = `${BTN} text-sub underline`
+export const INPUT = `h-11 border border-ink bg-surface px-3 text-[15px] ${FOCUS}`
+export const MONO = 'font-display tabular-nums'
 
 export function PageHeader({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex flex-col gap-1">
         <h1 className="m-0 text-[28px] font-extrabold tracking-[-0.02em]">{title}</h1>
-        {sub && <p className="m-0 text-erp-muted">{sub}</p>}
+        {sub && <p className="m-0 text-sub">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
@@ -33,11 +33,11 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: React
 
 export function Panel({ title, meta, children, className = '' }: { title?: string; meta?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`flex flex-col border border-erp-line bg-white ${className}`}>
+    <section className={`flex flex-col border border-ink bg-surface ${className}`}>
       {title && (
         <div className="flex flex-wrap items-baseline justify-between gap-2 px-6 pt-5 pb-3">
           <h2 className="m-0 text-xl font-extrabold tracking-[-0.02em]">{title}</h2>
-          {meta && <span className="text-xs text-erp-muted">{meta}</span>}
+          {meta && <span className="text-xs text-sub">{meta}</span>}
         </div>
       )}
       {children}
@@ -45,17 +45,20 @@ export function Panel({ title, meta, children, className = '' }: { title?: strin
   )
 }
 
-/** 가로로 넘치면 이 안에서만 스크롤. relative: 화면에 안 보이는 라벨(sr-only, absolute)이 상자 밖으로 빠져 페이지를 넓히지 않게 */
+/**
+ * 가로로 넘치면 이 안에서만 스크롤. relative: 화면에 안 보이는 라벨(sr-only, absolute)이 상자 밖으로 빠져 페이지를 넓히지 않게.
+ * 패널 맨 끝에 오는 표는 마지막 줄 선을 뺀다(패널 테두리와 겹쳐 2px로 보이지 않게)
+ */
 export function TableBox({ children }: { children: ReactNode }) {
-  return <div className="relative overflow-x-auto">{children}</div>
+  return <div className="relative overflow-x-auto last:[&_tbody>tr:last-child>td]:border-b-0">{children}</div>
 }
 export const TABLE = 'w-full border-collapse text-[14px]'
-export const TH = 'h-10 border-b border-erp-line px-4 text-left text-xs font-medium whitespace-nowrap text-erp-muted'
-export const TD = 'border-b border-erp-line px-4 py-2 align-middle'
+export const TH = 'h-10 border-b border-ink px-4 text-left text-xs font-medium whitespace-nowrap text-sub'
+export const TD = 'border-b border-ink px-4 py-2 align-middle'
 
 export type Tone = 'ok' | 'caution' | 'critical' | 'ink' | 'muted' | 'signal'
 export function Dot({ tone }: { tone: Tone }) {
-  const bg = { ok: 'bg-erp-ok', caution: 'bg-erp-caution', critical: 'bg-erp-critical', ink: 'bg-ink', muted: 'bg-erp-line', signal: 'bg-erp-signal' }[tone]
+  const bg = { ok: 'bg-ok', caution: 'bg-caution', critical: 'bg-critical', ink: 'bg-ink', muted: 'bg-line', signal: 'bg-ink' }[tone]
   return <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${bg}`} />
 }
 export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
@@ -70,7 +73,7 @@ export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
 /** 탭 (선택은 아래 잉크 선) */
 export function Tabs<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-6 border-b border-erp-line">
+    <div role="tablist" aria-label={label} className="flex flex-wrap gap-6 border-b border-ink">
       {options.map((o) => (
         <button
           key={o.value}
@@ -78,7 +81,7 @@ export function Tabs<T extends string>({ value, options, onChange, label }: { va
           role="tab"
           aria-selected={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`h-11 border-b-2 text-[15px] ${o.value === value ? 'border-ink font-bold text-ink' : 'border-transparent text-erp-muted'} ${FOCUS}`}
+          className={`h-11 border-b-2 text-[15px] ${o.value === value ? 'border-ink font-bold text-ink' : 'border-transparent text-sub'} ${FOCUS}`}
         >
           {o.label}
         </button>
@@ -88,20 +91,20 @@ export function Tabs<T extends string>({ value, options, onChange, label }: { va
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="m-0 border-t border-erp-line px-6 py-4 text-sm text-erp-muted">{children}</p>
+  return <p className="m-0 border-t border-ink px-6 py-4 text-sm text-sub">{children}</p>
 }
 
 export function ErrorBox({ message }: { message: string | null }) {
   if (!message) return null
   return (
-    <p role="alert" className="m-0 border border-erp-critical bg-white px-4 py-3 text-sm text-erp-critical">
+    <p role="alert" className="m-0 border border-critical-text bg-surface px-4 py-3 text-sm text-critical-text">
       {message}
     </p>
   )
 }
 
 export function Loading() {
-  return <p className="m-0 text-sm text-erp-muted">불러오는 중…</p>
+  return <p className="m-0 text-sm text-sub">불러오는 중…</p>
 }
 
 /** 등급이 모자라면 내용 대신 안내 */
@@ -109,7 +112,7 @@ export function RequireRole({ min, children }: { min: Role; children: ReactNode 
   const me = useMe()
   if (roleAtLeast(me.role, min)) return <>{children}</>
   const who = min === 'owner' ? 'owner' : '매니저 이상'
-  return <p className="m-0 border border-erp-line bg-white px-6 py-5 text-erp-muted">이 화면은 {who}만 볼 수 있어요.</p>
+  return <p className="m-0 border border-ink bg-surface px-6 py-5 text-sub">이 화면은 {who}만 볼 수 있어요.</p>
 }
 
 /** 불러오기 + 주기적 새로고침. 늦게 온 옛 응답은 버린다 */

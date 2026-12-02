@@ -3,12 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { createOrder, sizeList, won, type Product } from '../lib'
 import { useLive } from '../live'
 import { ProductHero } from '../components/Model3D'
-import { BackBar, Button, Card, distanceLabel, InfoRow, Screen, SectionHeader, Thumb } from '../ui'
+import { BackBar, Button, Card, distanceLabel, InfoRow, isCode, Screen, SectionHeader, Thumb } from '../ui'
 
-import iconTag from '../assets/figma/icon-tag-99d18.svg'
-import colorDotBlack from '../assets/figma/color-dot-bd8bf.svg'
-import iconCheck from '../assets/figma/icon-check-0317c.svg'
-import iconBell from '../assets/figma/icon-bell-868f2.svg'
+import iconTag from '../assets/bs/icon-tag-61695.svg'
+import colorDotBlack from '../assets/bs/color-dot-b064b.svg'
+import iconCheck from '../assets/bs/icon-check-b7603.svg'
+import iconBell from '../assets/bs/icon-bell-14-6f790.svg'
 import iconSpinner from '../assets/figma/icon-spinner-06709.svg'
 
 const METHODS = ['POSTIC Pay · 카드', '카카오페이', '토스페이']
@@ -69,24 +69,24 @@ export default function ProductPage() {
   }
 
   return (
-    <Screen className="md:gap-6 md:pt-6 md:pb-8">
+    <Screen className="lg:gap-6">
       <BackBar title="상품 상세" />
 
-      <div className="flex w-full flex-col gap-4 md:flex-row md:items-start md:gap-6">
+      <div className="flex w-full flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
         {/* column A: hero */}
-        <div className="relative w-full overflow-hidden rounded-3xl md:min-w-[300px] md:flex-1">
+        <div className="relative w-full overflow-hidden lg:min-w-[300px] lg:flex-1">
           <ProductHero p={p} className="h-[280px] w-full md:h-[360px] lg:h-[440px]" />
-          <span className="pointer-events-none absolute top-4 left-4 flex items-center gap-1 rounded-lg bg-brand-soft px-2 py-1">
+          <span className="pointer-events-none absolute top-4 left-4 flex items-center gap-1 bg-soft px-2 py-1">
             <img src={iconTag} alt="" width={12} height={12} className="block shrink-0" style={{ width: 12, height: 12 }} />
-            <span className="t-meta whitespace-nowrap text-brand">
+            <span className="t-meta whitespace-nowrap text-ink">
               {p.id} · {on ? '인식됨' : '감지 안 됨'}
             </span>
           </span>
-          <span className="t-body-strong pointer-events-none absolute bottom-4 left-4 rounded-full bg-ink px-4 py-2 whitespace-nowrap text-white">{won(p.price)}</span>
+          <span className="t-body-strong pointer-events-none absolute bottom-4 left-4 bg-ink px-4 py-2 whitespace-nowrap text-white">{won(p.price)}</span>
         </div>
 
         {/* column B: 정보 + CTA */}
-        <div className="flex w-full min-w-0 flex-col gap-4 md:min-w-[300px] md:flex-1 md:gap-6">
+        <div className="flex w-full min-w-0 flex-col gap-4 lg:min-w-[300px] lg:flex-1">
           <div className="flex flex-col gap-1">
             <h2 className="t-title break-keep">{p.name}</h2>
             <div className="flex items-center gap-2">
@@ -112,7 +112,7 @@ export default function ProductPage() {
             <InfoRow
               label="피팅룸"
               value={
-                <Link to="/fitting" className="text-brand">
+                <Link to="/fitting" className="underline underline-offset-2">
                   FR-03 배정 예정 ›
                 </Link>
               }
@@ -122,7 +122,7 @@ export default function ProductPage() {
 
           {/* 모바일: 하단 고정 바 / md 이상: 정보 칼럼 안의 CTA 행 */}
           <div
-            className={`fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 bg-surface px-5 pt-4 shadow-md ${CTA_PB} md:static md:z-auto md:bg-transparent md:p-0 md:shadow-none`}
+            className={`fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-ink bg-surface px-5 pt-4 ${CTA_PB} md:static md:z-auto md:border-0 md:bg-transparent md:p-0`}
           >
             <Button variant="secondary" onClick={fitting} loading={busy} disabled={!sz} className="w-[128px] shrink-0 md:w-auto md:min-w-0 md:flex-1">
               피팅하기
@@ -143,13 +143,13 @@ export default function ProductPage() {
         <BottomSheet onClose={() => !paying && setSheet(false)}>
           <h2 className="t-heading">결제하기</h2>
 
-          <div className="flex w-full items-center gap-3 rounded-2xl bg-bg p-4">
+          <div className="flex w-full items-center gap-3 p-4">
             <Thumb p={p} className="size-12" />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="t-body truncate text-sub">
                 {p.name} · {sz}
               </span>
-              <span className="t-meta truncate text-faint">{p.brand}</span>
+              <span className={`t-meta truncate text-faint ${isCode(p.brand) ? 'font-display' : ''}`}>{p.brand}</span>
             </div>
             <span className="t-title shrink-0 whitespace-nowrap">{won(p.price)}</span>
           </div>
@@ -182,26 +182,26 @@ function ColorDot({ color }: { color: Product['color'] }) {
   if (color === '블랙') return <img src={colorDotBlack} alt="" width={12} height={12} className="block shrink-0" style={{ width: 12, height: 12 }} />
   if (color === '베이지') return <span className="size-3 shrink-0 rounded-full bg-[#cdb899]" />
   if (color === '브라운') return <span className="size-3 shrink-0 rounded-full bg-[#9a7d4f]" />
-  if (color === '화이트') return <span className="size-3 shrink-0 rounded-full border border-line bg-surface" />
+  if (color === '화이트') return <span className="size-3 shrink-0 rounded-full border border-ink bg-surface" />
   return null
 }
 
 function SizeChip({ size, stock, selected, onSelect }: { size: string; stock: number; selected: boolean; onSelect: () => void }) {
   const soldOut = !stock
   const tone = soldOut
-    ? 'bg-bg text-faint'
+    ? 'bg-surface text-faint'
     : selected
-      ? 'border-2 border-brand bg-brand-soft text-brand'
-      : 'border border-line bg-surface text-ink'
+      ? 'border-2 border-ink bg-soft text-ink'
+      : 'border border-ink bg-surface text-ink'
   return (
     <button
       type="button"
       disabled={soldOut}
       aria-pressed={selected && !soldOut}
       onClick={onSelect}
-      className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center rounded-xl ${tone}`}
+      className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center uppercase ${tone}`}
     >
-      <span className="t-body-strong">{size}</span>
+      <span className="t-body-strong font-display">{size}</span>
       <span className={`t-meta ${soldOut || selected ? '' : 'text-faint'}`}>{soldOut ? '품절' : `${stock}개`}</span>
     </button>
   )
@@ -227,21 +227,25 @@ function PayMethodOption({
       aria-checked={selected}
       disabled={disabled}
       onClick={onSelect}
-      className={`flex h-16 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left ${
-        selected ? 'border-2 border-brand bg-brand-soft' : 'border border-line bg-surface'
+      className={`flex h-16 w-full items-center gap-3 px-4 py-3 text-left uppercase ${
+        selected ? 'border-2 border-ink bg-soft' : 'border border-ink bg-surface'
       }`}
     >
-      <span className={`t-section flex size-10 shrink-0 items-center justify-center rounded-xl ${selected ? 'bg-surface text-brand' : 'bg-bg text-sub'}`}>
+      <span
+        className={`t-section flex size-10 shrink-0 items-center justify-center bg-surface ${isCode(glyph) ? 'font-display' : ''} ${
+          selected ? 'border border-ink text-ink' : 'text-sub'
+        }`}
+      >
         {glyph}
       </span>
       <span className="t-body-strong min-w-0 truncate">{name}</span>
       <span className="flex-1" />
       {selected ? (
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink">
           <img src={iconCheck} alt="" width={14} height={14} className="block shrink-0" style={{ width: 14, height: 14 }} />
         </span>
       ) : (
-        <span className="size-6 shrink-0 rounded-full border-2 border-line" />
+        <span className="size-6 shrink-0 rounded-full border-2 border-ink" />
       )}
     </button>
   )
@@ -250,16 +254,16 @@ function PayMethodOption({
 /** 모바일: 하단 시트 / md 이상: 가운데 480px 모달 (Figma 03b 태블릿·데스크톱) */
 function BottomSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-30 flex items-end justify-center bg-ink/40 md:items-center md:p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-30 flex items-end justify-center bg-ink/40 uppercase md:items-center md:p-6" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="결제하기"
         onClick={(e) => e.stopPropagation()}
-        className={`sheet-up flex max-h-dvh w-full flex-col items-start gap-4 overflow-y-auto rounded-t-3xl bg-surface px-5 pt-3 shadow-md ${CTA_PB} md:max-h-full md:w-[480px] md:rounded-3xl md:pb-8`}
+        className={`sheet-up flex max-h-dvh w-full flex-col items-start gap-4 overflow-y-auto border-t border-ink bg-surface px-5 pt-3 ${CTA_PB} md:max-h-full md:w-[480px] md:border md:pb-8`}
       >
         <div className="flex h-1 w-full shrink-0 items-center justify-center">
-          <span className="h-1 w-10 rounded-full bg-line" />
+          <span className="h-1 w-10 bg-line" />
         </div>
         {children}
       </div>

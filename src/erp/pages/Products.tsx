@@ -47,7 +47,7 @@ function SkuRow({ s, canEdit, busy, onSave }: { s: Sku; canEdit: boolean; busy: 
   return (
     <tr>
       <td className={`${TD} ${MONO} font-semibold`}>{s.size}</td>
-      <td className={`${TD} ${MONO} text-right ${s.on_hand <= 0 ? 'text-erp-critical' : ''}`}>{s.on_hand}</td>
+      <td className={`${TD} ${MONO} text-right ${s.on_hand <= 0 ? 'text-critical-text' : ''}`}>{s.on_hand}</td>
       <td className={TD}>
         <input aria-label={`${s.size} 발주점`} type="number" min={0} value={reorder} disabled={!canEdit} onChange={(e) => setReorder(e.target.value)} className={`${INPUT} w-20 ${MONO} text-sm`} />
       </td>
@@ -90,20 +90,20 @@ function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canE
   }
 
   return (
-    <aside aria-label="선택한 상품" className="flex min-w-0 flex-[2_1_380px] flex-col border border-erp-line bg-white">
-      <div className="flex gap-4 border-b border-erp-line p-5">
-        {p.image_url ? <img src={p.image_url} alt="" className="h-32 w-24 shrink-0 bg-erp-ground object-cover" /> : <div className="h-32 w-24 shrink-0 bg-erp-ground" />}
+    <aside aria-label="선택한 상품" className="flex min-w-0 flex-[2_1_380px] flex-col border border-ink bg-surface">
+      <div className="flex gap-4 border-b border-ink p-5">
+        {p.image_url ? <img src={p.image_url} alt="" className="h-32 w-24 shrink-0 bg-soft object-cover" /> : <div className="h-32 w-24 shrink-0 bg-soft" />}
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-xs text-erp-muted">{p.brand}</span>
+          <span className="text-xs text-sub">{p.brand}</span>
           <span className="text-xl font-extrabold tracking-[-0.02em]">{p.name}</span>
-          <span className={`${MONO} text-xs text-erp-muted`}>
+          <span className={`${MONO} text-xs text-sub`}>
             {p.id} · {p.hanger}
           </span>
           <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
         </div>
       </div>
 
-      <form onSubmit={save} className="grid grid-cols-1 gap-3 border-b border-erp-line p-5 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
+      <form onSubmit={save} className="grid grid-cols-1 gap-3 border-b border-ink p-5 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
         <h2 className="m-0 text-[17px] font-extrabold sm:col-span-2">정보</h2>
         {(
           [
@@ -116,14 +116,14 @@ function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canE
           ] as const
         ).map(([k, label]) => (
           <div key={k} className="flex flex-col gap-1">
-            <label htmlFor={`f-${k}`} className="text-xs font-medium text-erp-muted">
+            <label htmlFor={`f-${k}`} className="text-xs font-medium text-sub">
               {label}
             </label>
             <input id={`f-${k}`} type={k === 'price' ? 'number' : 'text'} value={form[k] ?? ''} disabled={!canEdit} onChange={set(k)} className={`${INPUT} w-full min-w-0 ${k === 'price' ? MONO : ''}`} />
           </div>
         ))}
         <div className="flex flex-col gap-1">
-          <label htmlFor="f-status" className="text-xs font-medium text-erp-muted">
+          <label htmlFor="f-status" className="text-xs font-medium text-sub">
             판매 상태
           </label>
           <select id="f-status" value={form.status} disabled={!canEdit} onChange={set('status')} className={`${INPUT} w-full min-w-0`}>
@@ -141,7 +141,7 @@ function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canE
         )}
       </form>
 
-      <div className="flex flex-col gap-3 border-b border-erp-line p-5">
+      <div className="flex flex-col gap-3 border-b border-ink p-5">
         <h2 className="m-0 text-[17px] font-extrabold">사이즈 · 재고</h2>
         <TableBox>
           <table className={`${TABLE} min-w-[460px]`}>
@@ -172,8 +172,8 @@ function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canE
             </tbody>
           </table>
         </TableBox>
-        {skus.length === 0 && <p className="m-0 text-sm text-erp-muted">사이즈가 없어요. 사이즈를 추가해야 재고를 관리할 수 있어요.</p>}
-        <p className="m-0 text-xs text-erp-muted">재고 수량은 재고 메뉴에서 입고·실사로 바꿔요. 원가는 매니저 이상만 보여요.</p>
+        {skus.length === 0 && <p className="m-0 text-sm text-sub">사이즈가 없어요. 사이즈를 추가해야 재고를 관리할 수 있어요.</p>}
+        <p className="m-0 text-xs text-sub">재고 수량은 재고 메뉴에서 입고·실사로 바꿔요. 원가는 매니저 이상만 보여요.</p>
         {canEdit && (
           <form
             onSubmit={async (e) => {
@@ -182,7 +182,7 @@ function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canE
             }}
             className="flex items-center gap-2"
           >
-            <label htmlFor="new-size" className="text-xs text-erp-muted">
+            <label htmlFor="new-size" className="text-xs text-sub">
               새 사이즈
             </label>
             <input id="new-size" value={size} maxLength={10} onChange={(e) => setSize(e.target.value)} placeholder="예: XXL" className={`${INPUT} w-24 ${MONO}`} />
@@ -197,7 +197,7 @@ function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canE
         <h2 className="m-0 text-[17px] font-extrabold">태그</h2>
         {p.mac ? (
           <div className="flex flex-wrap items-center gap-3">
-            <span className={`${MONO} border border-erp-signal px-2 py-0.5 text-[13px] font-semibold`}>
+            <span className={`${MONO} border border-ink px-2 py-0.5 text-[13px] font-semibold`}>
               {p.major}-{p.minor}
             </span>
             <span className={`${MONO} text-[13px]`}>{formatMac(p.mac)}</span>
@@ -208,7 +208,7 @@ function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canE
             )}
           </div>
         ) : (
-          <p className="m-0 text-sm text-erp-muted">연결된 비콘이 없어요.</p>
+          <p className="m-0 text-sm text-sub">연결된 비콘이 없어요.</p>
         )}
         {canEdit && (
           <form
@@ -218,7 +218,7 @@ function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canE
             }}
             className="flex flex-wrap items-center gap-2"
           >
-            <label htmlFor="new-mac" className="text-xs text-erp-muted">
+            <label htmlFor="new-mac" className="text-xs text-sub">
               비콘 MAC
             </label>
             <input id="new-mac" value={mac} onChange={(e) => setMac(e.target.value)} placeholder="78:9F:38:0F:F5:AF" className={`${INPUT} w-48 ${MONO} text-sm`} />
@@ -281,15 +281,15 @@ export default function Products() {
       />
       <ErrorBox message={error} />
       {creating && (
-        <form onSubmit={create} className="flex flex-wrap items-end gap-3 border border-erp-line bg-white p-5">
+        <form onSubmit={create} className="flex flex-wrap items-end gap-3 border border-ink bg-surface p-5">
           <div className="flex flex-col gap-1">
-            <label htmlFor="c-name" className="text-xs font-medium text-erp-muted">
+            <label htmlFor="c-name" className="text-xs font-medium text-sub">
               이름
             </label>
             <input id="c-name" required value={newName} onChange={(e) => setNewName(e.target.value)} className={`${INPUT} w-64`} />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="c-price" className="text-xs font-medium text-erp-muted">
+            <label htmlFor="c-price" className="text-xs font-medium text-sub">
               판매가
             </label>
             <input id="c-price" required type="number" min={0} value={newPrice} onChange={(e) => setNewPrice(e.target.value)} className={`${INPUT} w-36 ${MONO}`} />
@@ -316,7 +316,7 @@ export default function Products() {
           ]}
         />
         <div className="flex items-center gap-2">
-          <label htmlFor="p-q" className="text-xs text-erp-muted">
+          <label htmlFor="p-q" className="text-xs text-sub">
             검색
           </label>
           <input id="p-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름, 브랜드, ID" className={`${INPUT} w-56`} />
@@ -344,26 +344,26 @@ export default function Products() {
                       const sel = p.id === current?.id
                       const skus = skusOf(p.id)
                       return (
-                        <tr key={p.id} className={sel ? 'bg-erp-ground outline-2 -outline-offset-2 outline-erp-signal' : ''}>
+                        <tr key={p.id} className={sel ? 'bg-soft outline-2 -outline-offset-2 outline-ink' : ''}>
                           <td className={TD}>
                             <button type="button" onClick={() => setSelected(p.id)} className="flex items-center gap-3 text-left" aria-pressed={sel}>
-                              {p.image_url ? <img src={p.image_url} alt="" className="h-14 w-[42px] shrink-0 bg-erp-ground object-cover" /> : <span className="h-14 w-[42px] shrink-0 bg-erp-ground" />}
+                              {p.image_url ? <img src={p.image_url} alt="" className="h-14 w-[42px] shrink-0 bg-soft object-cover" /> : <span className="h-14 w-[42px] shrink-0 bg-soft" />}
                               <span className="flex min-w-0 flex-col">
                                 <span className="font-semibold">{p.name}</span>
-                                <span className="text-xs text-erp-muted">{p.brand}</span>
+                                <span className="text-xs text-sub">{p.brand}</span>
                                 <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
                               </span>
                             </button>
                           </td>
-                          <td className={`${TD} ${MONO} text-xs`}>{p.mac ? `${p.major}-${p.minor}` : <span className="text-erp-muted">없음</span>}</td>
+                          <td className={`${TD} ${MONO} text-xs`}>{p.mac ? `${p.major}-${p.minor}` : <span className="text-sub">없음</span>}</td>
                           <td className={TD}>
                             <div className={`flex flex-wrap gap-1 ${MONO} text-[13px]`}>
                               {skus.map((s) => (
-                                <span key={s.sku_id} className={`border border-erp-line px-1.5 ${s.on_hand <= 0 ? 'font-semibold text-erp-critical' : ''} ${s.active ? '' : 'line-through opacity-50'}`}>
+                                <span key={s.sku_id} className={`border border-ink px-1.5 ${s.on_hand <= 0 ? 'font-semibold text-critical-text' : ''} ${s.active ? '' : 'line-through opacity-50'}`}>
                                   {s.size} {s.on_hand}
                                 </span>
                               ))}
-                              {skus.length === 0 && <span className="text-erp-muted">—</span>}
+                              {skus.length === 0 && <span className="text-sub">—</span>}
                             </div>
                           </td>
                           <td className={`${TD} ${MONO} text-right`}>{formatWon(p.price)}</td>
@@ -378,7 +378,7 @@ export default function Products() {
           {current && <Detail key={current.id} p={current} skus={skusOf(current.id)} canEdit={canEdit} busy={busy} run={run} />}
         </div>
       )}
-      {!canEdit && <p className="m-0 text-xs text-erp-muted">상품 정보 수정은 매니저 이상만 할 수 있어요.</p>}
+      {!canEdit && <p className="m-0 text-xs text-sub">상품 정보 수정은 매니저 이상만 할 수 있어요.</p>}
     </>
   )
 }

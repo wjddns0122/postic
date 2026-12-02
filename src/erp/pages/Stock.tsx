@@ -42,7 +42,7 @@ function RowForm({ row, mode, busy, onDone, onCancel }: { row: Row; mode: 'recei
   }
   return (
     <form onSubmit={submit} className="flex flex-wrap items-center gap-2 py-2">
-      <label htmlFor={`n-${row.sku_id}`} className="text-xs text-erp-muted">
+      <label htmlFor={`n-${row.sku_id}`} className="text-xs text-sub">
         {mode === 'receive' ? '입고 수량' : '실사 수량'}
       </label>
       <input id={`n-${row.sku_id}`} type="number" min={mode === 'receive' ? 1 : 0} value={n} onChange={(e) => setN(e.target.value)} className={`${INPUT} w-20 ${MONO} text-sm`} />
@@ -134,8 +134,8 @@ export default function Stock() {
                           </div>
                         </td>
                         <td className={`${TD} ${MONO} text-[13px]`}>{r.sku_id}</td>
-                        <td className={`${TD} ${MONO} text-right font-semibold ${r.on_hand <= 0 ? 'text-erp-critical' : ''}`}>{r.on_hand}</td>
-                        <td className={`${TD} ${MONO} text-right text-erp-muted`}>{r.reorder_point}</td>
+                        <td className={`${TD} ${MONO} text-right font-semibold ${r.on_hand <= 0 ? 'text-critical-text' : ''}`}>{r.on_hand}</td>
+                        <td className={`${TD} ${MONO} text-right text-sub`}>{r.reorder_point}</td>
                         <td className={TD}>
                           {r.on_hand <= 0 ? <Badge tone="critical">품절</Badge> : r.low ? <Badge tone="caution">부족</Badge> : <Badge tone="ok">정상</Badge>}
                         </td>
@@ -165,14 +165,14 @@ export default function Stock() {
             {data.moves.length === 0 && <Empty>기록이 없어요.</Empty>}
             <ul className="m-0 list-none p-0">
               {data.moves.map((m) => (
-                <li key={m.id} className="flex min-h-[52px] items-center gap-3 border-t border-erp-line px-6 py-1.5">
-                  <span className={`w-12 text-xl font-extrabold tracking-[-0.02em] ${m.delta < 0 ? 'text-erp-critical' : ''}`}>{formatDelta(m.delta)}</span>
+                <li key={m.id} className="flex min-h-[52px] items-center gap-3 border-t border-ink px-6 py-1.5">
+                  <span className={`w-12 text-xl font-extrabold tracking-[-0.02em] ${m.delta < 0 ? 'text-critical-text' : ''}`}>{formatDelta(m.delta)}</span>
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm">
                       {reasonLabel(m.reason)} · {m.product_name}
                       {m.note ? ` · ${m.note}` : ''}
                     </span>
-                    <span className={`${MONO} text-xs text-erp-muted`}>
+                    <span className={`${MONO} text-xs text-sub`}>
                       {m.sku_id} · {seoulStamp(m.created_at)} · {m.who}
                     </span>
                   </div>
@@ -182,7 +182,7 @@ export default function Stock() {
           </Panel>
         </div>
       )}
-      {!manager && <p className="m-0 text-xs text-erp-muted">실사로 맞추기(재고 조정·분실)는 매니저 이상만 할 수 있어요.</p>}
+      {!manager && <p className="m-0 text-xs text-sub">실사로 맞추기(재고 조정·분실)는 매니저 이상만 할 수 있어요.</p>}
     </>
   )
 }

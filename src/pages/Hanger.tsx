@@ -1,7 +1,11 @@
 import { useParams } from 'react-router-dom'
 import { useLive } from '../live'
-import { BackBar, Card, distanceLabel, Screen, SectionHeader } from '../ui'
-import { HangerIllustration, ProductRow, StatTile } from '../components/hanger/HangerParts'
+import { BackBar, Card, distanceLabel, Screen, SectionHeader, SignalBars, StatTile } from '../ui'
+import { HangerIllustration, ProductRow } from '../components/hanger/HangerParts'
+
+function Chip({ children }: { children: string }) {
+  return <span className="t-meta shrink-0 bg-soft px-3 py-1 text-ink">{children}</span>
+}
 
 export default function Hanger() {
   const { id } = useParams()
@@ -13,18 +17,19 @@ export default function Hanger() {
   const lastSec = best ? Math.max(0, Math.round((now - best.seenAt) / 1000)) : null
 
   return (
-    <Screen className="md:gap-6">
+    <Screen className="lg:gap-6">
       <BackBar title="앞에 걸린 옷" />
 
-      <div className="flex w-full flex-col gap-4 md:flex-row md:items-start md:gap-6">
-        <div className="flex min-w-0 flex-col gap-4 md:flex-1 md:gap-6">
-          <HangerIllustration
-            items={items}
-            isOnline={isOnline}
-            hangerId={id ?? ''}
-            gateway={best?.gateway ?? 'GW-01'}
-            rssi={best?.rssiAvg}
-          />
+      <div className="flex w-full items-center gap-2">
+        <Chip>{`게이트 ${best?.gateway ?? 'GW-01'}`}</Chip>
+        <Chip>{`행거 ${id ?? ''}`}</Chip>
+        <div className="flex-1" />
+        <SignalBars rssi={best?.rssiAvg} />
+      </div>
+
+      <div className="flex w-full flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-4 lg:flex-1 lg:gap-6">
+          <HangerIllustration items={items} isOnline={isOnline} />
           <div className="flex w-full items-start gap-3">
             <StatTile icon="hanger" value={`${on.length}/${items.length}벌`} label="인식됨" />
             <StatTile icon="radio" value={distanceLabel(best?.rssiAvg)} label="신호" />
@@ -32,7 +37,7 @@ export default function Hanger() {
           </div>
         </div>
 
-        <section className="flex min-w-0 flex-col gap-4 md:flex-1 md:gap-6">
+        <section className="flex min-w-0 flex-col gap-4 lg:flex-1">
           <SectionHeader title="앞에 걸린 옷" meta={`${on.length}벌 인식`} />
           <Card className="flex w-full flex-col divide-y divide-line overflow-hidden">
             {on.map((p) => (
