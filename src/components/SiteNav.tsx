@@ -21,11 +21,16 @@ function useNavItems() {
 }
 
 /**
- * 레일 항목 밑줄. 현재 항목은 항상 보이고, 나머지는 커서를 올리거나 키보드 포커스가 갈 때 보인다.
+ * 레일 항목 밑줄. 한 번에 하나만 보인다: 평소에는 현재 항목에 있고,
+ * 다른 항목에 커서를 올리거나 키보드 포커스가 가면 그 항목으로 옮겨 간다 (목록 ul에 group/rail 필요).
  * 보이지 않을 때도 자리를 차지해서 줄 간격이 흔들리지 않는다
  */
 const railLine = (on: boolean) =>
-  `h-0.5 w-7 transition-colors duration-100 motion-reduce:transition-none ${on ? 'bg-ink' : 'bg-transparent group-hover:bg-ink group-focus-visible:bg-ink'}`
+  `h-0.5 w-7 transition-colors duration-100 motion-reduce:transition-none ${
+    on
+      ? 'bg-ink group-has-[a:not([aria-current]):hover]/rail:bg-transparent group-has-[a:not([aria-current]):focus-visible]/rail:bg-transparent'
+      : 'bg-transparent group-hover:bg-ink group-focus-visible:bg-ink'
+  }`
 
 /** 태블릿·데스크톱 왼쪽 내비게이션 (Figma Nav Rail) */
 export function NavRail() {
@@ -38,7 +43,7 @@ export function NavRail() {
       <Link to="/" className="text-[26px] leading-[normal] font-bold text-ink lg:text-[32px]">
         Postic
       </Link>
-      <ul className="flex flex-col items-start gap-0.5">
+      <ul className="group/rail flex flex-col items-start gap-0.5">
         {items.map((it) => (
           <li key={it.label}>
             <Link
@@ -77,7 +82,7 @@ export function AdminRail() {
       <a href="#top" className="text-[26px] leading-[normal] font-bold text-ink xl:text-[32px]">
         Postic
       </a>
-      <ul className="flex flex-col items-start gap-0.5">
+      <ul className="group/rail flex flex-col items-start gap-0.5">
         {ADMIN_ITEMS.map((it) => (
           <li key={it.label}>
             <a
