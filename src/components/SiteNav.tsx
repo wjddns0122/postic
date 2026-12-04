@@ -20,6 +20,13 @@ function useNavItems() {
   ]
 }
 
+/**
+ * 레일 항목 밑줄. 현재 항목은 항상 보이고, 나머지는 커서를 올리거나 키보드 포커스가 갈 때 보인다.
+ * 보이지 않을 때도 자리를 차지해서 줄 간격이 흔들리지 않는다
+ */
+const railLine = (on: boolean) =>
+  `h-0.5 w-7 transition-colors duration-100 motion-reduce:transition-none ${on ? 'bg-ink' : 'bg-transparent group-hover:bg-ink group-focus-visible:bg-ink'}`
+
 /** 태블릿·데스크톱 왼쪽 내비게이션 (Figma Nav Rail) */
 export function NavRail() {
   const items = useNavItems()
@@ -31,16 +38,16 @@ export function NavRail() {
       <Link to="/" className="text-[26px] leading-[normal] font-bold text-ink lg:text-[32px]">
         Postic
       </Link>
-      <ul className="flex flex-col items-start gap-1.5">
+      <ul className="flex flex-col items-start gap-0.5">
         {items.map((it) => (
           <li key={it.label}>
             <Link
               to={it.to}
               aria-current={it.active ? 'page' : undefined}
-              className="flex flex-col items-start gap-0.5 text-[20px] leading-[normal] font-bold text-ink lg:text-[26px]"
+              className="group flex flex-col items-start gap-0.5 text-[20px] leading-[normal] font-bold text-ink lg:text-[26px]"
             >
               {it.label}
-              {it.active && <span className="h-0.5 w-7 bg-ink" />}
+              <span className={railLine(it.active)} />
             </Link>
           </li>
         ))}
@@ -70,16 +77,16 @@ export function AdminRail() {
       <a href="#top" className="text-[26px] leading-[normal] font-bold text-ink xl:text-[32px]">
         Postic
       </a>
-      <ul className="flex flex-col items-start gap-1.5">
+      <ul className="flex flex-col items-start gap-0.5">
         {ADMIN_ITEMS.map((it) => (
           <li key={it.label}>
             <a
               href={it.hash || '#top'}
               aria-current={it.hash === current ? 'true' : undefined}
-              className="flex flex-col items-start gap-0.5 text-[20px] leading-[normal] font-bold text-ink xl:text-[26px]"
+              className="group flex flex-col items-start gap-0.5 text-[20px] leading-[normal] font-bold text-ink xl:text-[26px]"
             >
               {it.label}
-              {it.hash === current && <span className="h-0.5 w-7 bg-ink" />}
+              <span className={railLine(it.hash === current)} />
             </a>
           </li>
         ))}
