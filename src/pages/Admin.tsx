@@ -162,7 +162,8 @@ export default function Admin() {
     <div className="flex min-h-dvh flex-col bg-bg uppercase">
       <div className="flex w-full flex-1 items-stretch">
         <AdminRail />
-        <div className="flex min-w-0 flex-1 flex-col">
+        {/* 화면이 넓으면 헤더와 본문을 내비게이션 오른쪽 남는 공간의 가운데에 둔다 */}
+        <div className="mx-auto flex min-w-0 max-w-[1400px] flex-1 flex-col">
           <header className="flex w-full items-center gap-3 border-b border-ink px-4 py-4 md:px-6 lg:h-[60px] lg:border lg:px-10 lg:py-0">
             <div className="shrink-0 lg:hidden">
               <Wordmark />
@@ -177,7 +178,7 @@ export default function Admin() {
             </span>
           </header>
 
-          <main className="flex w-full max-w-[1400px] flex-1 flex-col gap-6 px-4 pt-6 pb-10 md:px-6 lg:px-10">
+          <main className="flex w-full flex-1 flex-col gap-6 px-4 pt-6 pb-10 md:px-6 lg:px-10">
             {sim && (
               <div className="flex w-full items-center gap-3 bg-caution-soft p-4">
                 <SimBadge />

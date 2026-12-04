@@ -52,6 +52,7 @@ const codeFont = (v: unknown) => (isCode(v) ? 'font-display' : '')
 /**
  * 손님 화면 공통 래퍼.
  * 모바일: 20px 패딩 한 칼럼 / 태블릿 이상: 왼쪽 내비게이션 + 본문(최대 1200px) + 검은 푸터
+ * 화면이 넓으면 본문은 내비게이션 오른쪽 남는 공간의 가운데에 둔다
  */
 export function Screen({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
@@ -59,7 +60,7 @@ export function Screen({ children, className = '' }: { children: ReactNode; clas
       <div className="flex w-full flex-1 items-stretch">
         <NavRail />
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className={`flex w-full max-w-[1200px] flex-1 flex-col gap-4 px-5 pt-8 pb-10 md:px-6 md:pt-6 md:pb-8 lg:px-10 ${className}`}>{children}</div>
+          <div className={`mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-4 px-5 pt-8 pb-10 md:px-6 md:pt-6 md:pb-8 lg:px-10 ${className}`}>{children}</div>
         </div>
       </div>
       <Footer />
