@@ -1,4 +1,4 @@
-// 구글시트 "실시간 재고" 탭에 들어갈 행을 만든다. DB·Deno에 기대지 않는 순수 함수 (vitest로 테스트)
+// 재고 시트 행을 만든다 (inventory-feed, google-sheets가 같이 씀). DB·Deno에 기대지 않는 순수 함수 (vitest로 테스트)
 
 export type FeedProduct = {
   id: string

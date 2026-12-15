@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildFeed, type FeedInput } from './rows.ts'
+import { buildFeed, type FeedInput } from './inventory.ts'
 
 const NOW = new Date('2026-12-15T10:00:00Z') // KST 19:00
 const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString()

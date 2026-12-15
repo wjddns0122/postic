@@ -2,7 +2,8 @@
 // 인증: x-feed-key 헤더 = FEED_KEY secret. secret이 없으면 열지 않는다 (기본값 없음)
 // 배포: supabase functions deploy inventory-feed --no-verify-jwt --project-ref hnnsiqgiibqgiyskdxyj
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { buildFeed } from "./rows.ts";
+import { buildFeed } from "../_shared/inventory.ts";
+import { loadInventoryInput } from "../_shared/inventory-load.ts";
 
 const KEY = Deno.env.get("FEED_KEY") ?? "";
 const sb = createClient(
@@ -31,29 +32,9 @@ Deno.serve(async (req) => {
   if (KEY.length < 16) return json({ error: "not_configured" }, 503);
   if (!sameKey(req.headers.get("x-feed-key") ?? "", KEY)) return json({ error: "unauthorized" }, 401);
 
-  const [products, skus, stock, presence, settings] = await Promise.all([
-    sb.from("products").select("id, name, brand, price, hanger, zone, status, major, minor, sort").neq("status", "archived"),
-    sb.from("skus").select("id, product_id, active"),
-    sb.from("stock").select("sku_id, on_hand"),
-    sb.from("tag_presence").select("key, rssi, last_seen, simulated"),
-    sb.from("settings").select("rssi_threshold").eq("id", 1).maybeSingle(),
-  ]);
-  const failed = [products, skus, stock, presence, settings].find((r) => r.error);
-  if (failed) {
-    console.error("inventory-feed query failed", failed.error);
+  try {
+    return json(buildFeed(await loadInventoryInput(sb), new Date()));
+  } catch {
     return json({ error: "query_failed" }, 500);
   }
-
-  return json(
-    buildFeed(
-      {
-        products: products.data ?? [],
-        skus: skus.data ?? [],
-        stock: stock.data ?? [],
-        presence: presence.data ?? [],
-        settings: { rssi_threshold: settings.data?.rssi_threshold ?? -100 },
-      },
-      new Date(),
-    ),
-  );
 });
