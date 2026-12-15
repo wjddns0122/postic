@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { buildFeed } from "../_shared/inventory.ts";
 import { loadInventoryInput } from "../_shared/inventory-load.ts";
+import { sameKey } from "../_shared/key.ts";
 
 const KEY = Deno.env.get("FEED_KEY") ?? "";
 const sb = createClient(
@@ -16,16 +17,6 @@ const json = (o: unknown, status = 200) =>
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
   });
-
-// 길이가 같으면 끝까지 비교해서 응답 시간으로 열쇠를 짐작하지 못하게 한다
-function sameKey(given: string, expected: string) {
-  const a = new TextEncoder().encode(given);
-  const b = new TextEncoder().encode(expected);
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-  return diff === 0;
-}
 
 Deno.serve(async (req) => {
   if (req.method !== "GET") return json({ error: "method_not_allowed" }, 405);
