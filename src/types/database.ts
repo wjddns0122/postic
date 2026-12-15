@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.18"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -26,6 +26,7 @@ export type Database = {
           entity_id: string | null
           id: number
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor?: string | null
@@ -58,6 +59,7 @@ export type Database = {
           product_id: string | null
           type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           device_id: string
@@ -88,6 +90,7 @@ export type Database = {
           minute: string
           posts: number
         }
+        ComputedFields: never
         Insert: {
           gateway: string
           minute: string
@@ -107,6 +110,7 @@ export type Database = {
           id: number
           received_at: string | null
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           count?: number
@@ -132,6 +136,7 @@ export type Database = {
           reason: string
           sku_id: string
         }
+        ComputedFields: never
         Insert: {
           actor?: string | null
           created_at?: string
@@ -185,6 +190,7 @@ export type Database = {
           note: string
           order_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor?: string | null
@@ -229,6 +235,7 @@ export type Database = {
           type: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           closed_at?: string | null
@@ -305,12 +312,13 @@ export type Database = {
           model_usdz_url: string | null
           name: string
           price: number
-          sizes: Json
+          sizes: NonNullable<Json>
           sort: number
           status: string
           updated_at: string
           zone: string
         }
+        ComputedFields: never
         Insert: {
           back_image_url?: string | null
           brand?: string
@@ -328,7 +336,7 @@ export type Database = {
           model_usdz_url?: string | null
           name: string
           price: number
-          sizes?: Json
+          sizes?: NonNullable<Json>
           sort?: number
           status?: string
           updated_at?: string
@@ -351,7 +359,7 @@ export type Database = {
           model_usdz_url?: string | null
           name?: string
           price?: number
-          sizes?: Json
+          sizes?: NonNullable<Json>
           sort?: number
           status?: string
           updated_at?: string
@@ -366,6 +374,7 @@ export type Database = {
           online_seconds: number
           rssi_threshold: number
         }
+        ComputedFields: never
         Insert: {
           block_oversell?: boolean
           id?: number
@@ -386,6 +395,7 @@ export type Database = {
           sku_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cost: number
           sku_id: string
@@ -424,6 +434,7 @@ export type Database = {
           size: string
           sort: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           barcode?: string | null
@@ -462,6 +473,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -484,6 +496,7 @@ export type Database = {
           sku_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           on_hand?: number
           sku_id: string
@@ -522,6 +535,7 @@ export type Database = {
           samples: number
           tag_key: string
         }
+        ComputedFields: never
         Insert: {
           gateway?: string | null
           minute: string
@@ -562,6 +576,7 @@ export type Database = {
           rssi: number | null
           simulated: boolean
         }
+        ComputedFields: never
         Insert: {
           gateway?: string | null
           key: string
@@ -596,6 +611,7 @@ export type Database = {
           sku_id: string | null
           sort: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "skus_product_id_fkey"
@@ -643,7 +659,11 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      erp_dashboard: { Args: never; Returns: Json }
+      erp_dashboard: { Args: Record<PropertyKey, never>; Returns: Json }
+      erp_google_sheet_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       erp_link_tag: {
         Args: {
           p_mac: string
@@ -668,7 +688,7 @@ export type Database = {
           model_usdz_url: string | null
           name: string
           price: number
-          sizes: Json
+          sizes: NonNullable<Json>
           sort: number
           status: string
           updated_at: string
@@ -681,7 +701,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      erp_me: { Args: never; Returns: Json }
+      erp_me: { Args: Record<PropertyKey, never>; Returns: Json }
       erp_order_action: {
         Args: { p_action: string; p_note?: string; p_order: string }
         Returns: {
@@ -775,7 +795,7 @@ export type Database = {
           model_usdz_url: string | null
           name: string
           price: number
-          sizes: Json
+          sizes: NonNullable<Json>
           sort: number
           status: string
           updated_at: string
@@ -816,7 +836,7 @@ export type Database = {
         }
       }
       erp_staff_list: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active: boolean
           created_at: string
@@ -874,6 +894,22 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      gs_begin_sync: { Args: Record<PropertyKey, never>; Returns: boolean }
+      gs_disconnect: { Args: { p_user: string }; Returns: undefined }
+      gs_finish_sync: { Args: { p: Json }; Returns: undefined }
+      gs_get_link: { Args: Record<PropertyKey, never>; Returns: Json }
+      gs_save_link: { Args: { p: Json; p_user: string }; Returns: undefined }
+      gs_start: {
+        Args: { p_return_to: string; p_state_hash: string; p_user: string }
+        Returns: undefined
+      }
+      gs_take_state: {
+        Args: { p_state_hash: string }
+        Returns: {
+          return_to: string
+          user_id: string
+        }[]
       }
       log_raw: { Args: { p_body: string }; Returns: undefined }
       place_order: {
