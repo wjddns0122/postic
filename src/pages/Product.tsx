@@ -11,8 +11,8 @@ import iconCheck from '../assets/bs/icon-check-b7603.svg'
 import iconBell from '../assets/bs/icon-bell-14-6f790.svg'
 import iconSpinner from '../assets/figma/icon-spinner-06709.svg'
 
-const METHODS = ['POSTIC Pay · 카드', '카카오페이', '토스페이']
-const GLYPH: Record<string, string> = { 'POSTIC Pay · 카드': 'P', 카카오페이: '카', 토스페이: '토' }
+const METHODS = ['카드', '카카오페이', '토스페이']
+const GLYPH: Record<string, string> = { 카드: 'C', 카카오페이: '카', 토스페이: '토' }
 
 /** 모바일 하단 고정 CTA: Figma pb 32, 홈 인디케이터가 있으면 safe-area만큼 더 띄움 */
 const CTA_PB = 'pb-[max(32px,calc(env(safe-area-inset-bottom)_+_16px))]'

@@ -21,7 +21,7 @@ export function ErpShell({ me, onSignOut, base = '/erp', children }: { me: Me; o
     <div className="flex min-h-dvh flex-wrap bg-bg font-sans text-[15px] leading-normal text-ink uppercase">
       <nav aria-label="ERP 메뉴" className="flex flex-[1_1_220px] flex-col gap-6 border-b border-ink bg-surface px-4 py-6 min-[780px]:border-r min-[780px]:border-b-0">
         <div className="flex flex-col gap-0.5 px-2">
-          <span className="font-display text-[26px] leading-[normal] font-bold">POSTIC</span>
+          <span className="font-display text-[26px] leading-[normal] font-bold">EGONHAUS</span>
           <span className="text-xs text-sub">
             매장 관리 · {me.display_name || <span className="normal-case">{me.email}</span>} ({ROLE[me.role]})
           </span>
@@ -59,7 +59,7 @@ export function ErpPanel({ title, children }: { title: string; children: ReactNo
     <div className="flex min-h-dvh items-center justify-center bg-bg px-4 font-sans text-[15px] text-ink uppercase">
       <section className="flex w-full max-w-[400px] flex-col gap-6 border border-ink bg-surface p-8">
         <div className="flex flex-col gap-1">
-          <span className="font-display text-xl font-bold">POSTIC</span>
+          <span className="font-display text-xl font-bold">EGONHAUS</span>
           <h1 className="m-0 text-[28px] font-extrabold tracking-[-0.02em]">{title}</h1>
         </div>
         {children}
