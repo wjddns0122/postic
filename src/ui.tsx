@@ -36,7 +36,7 @@ import decoDarkB from './assets/bs/deco-dark-b-cc247.svg'
 
 export const icons = { iconChevR16, iconBagMuted, iconHanger }
 
-export const STORE_LABEL = 'POSTIC 홍대점 3F · 디스플레이 존 A-01'
+export const STORE_LABEL = 'EGONHAUS'
 export const FITTING_ROOM = 'FR-03'
 export const FITTING_SPOT = '3F · 디스플레이 존 A-01'
 export const PICKUP_DESK = '1F 픽업 데스크 · 입구 좌측'
@@ -71,7 +71,7 @@ export function Screen({ children, className = '' }: { children: ReactNode; clas
 export function Wordmark() {
   return (
     <div className="flex flex-col gap-1">
-      <span className="font-display text-[20px] leading-[28px] font-bold tracking-[-0.1px]">POSTIC</span>
+      <span className="font-display text-[20px] leading-[28px] font-bold tracking-[-0.1px]">EGONHAUS</span>
       <span className="h-[3px] w-full bg-ink" />
     </div>
   )

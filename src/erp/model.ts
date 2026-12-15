@@ -174,3 +174,103 @@ const ERRORS: Record<string, string> = {
 }
 
 export const errorMessage = (code: string) => ERRORS[code] ?? '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+
+// ── 구글시트 연결 (설정 화면) ──
+
+export type GoogleSheetStatus =
+  | { connected: false }
+  | {
+      connected: true
+      email: string
+      url: string
+      status: 'ok' | 'needs_reconnect'
+      last_synced_at: string | null
+      last_error: string | null
+      last_error_at: string | null
+    }
+
+export type GoogleSheetView = {
+  tone: 'ok' | 'warn' | 'bad' | 'idle'
+  title: string
+  lines: string[]
+  action: 'connect' | 'reconnect' | null
+  canDisconnect: boolean
+  ownerOnlyNote: boolean
+}
+
+const STALE_MS = 5 * 60_000 // 30초마다 갱신하니 5분 넘게 멈추면 알린다
+
+const GOOGLE_ERRORS: Record<string, string> = {
+  rate: '구글 요청 한도',
+  server: '구글 서버 오류',
+  internal: '내부 오류',
+  other: '구글 오류',
+  invalid_grant: '구글 권한 취소',
+  not_found: '시트 없음',
+  trashed: '시트가 휴지통에 있음',
+}
+
+function sinceText(iso: string, now: Date) {
+  const s = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 1000))
+  if (s < 60) return `${s}초 전`
+  if (s < 3600) return `${Math.floor(s / 60)}분 전`
+  if (s < 86400) return `${Math.floor(s / 3600)}시간 전`
+  return `${Math.floor(s / 86400)}일 전`
+}
+
+export function googleSheetView(s: GoogleSheetStatus, role: Role, now: Date): GoogleSheetView {
+  const owner = role === 'owner'
+  if (!s.connected) {
+    return {
+      tone: 'idle',
+      title: '구글시트',
+      lines: ['재고와 판매 내역을 내 구글시트에서 실시간으로 봐요.', 'EGONHAUS가 만든 시트 파일 하나만 다뤄요. 다른 파일은 못 봐요.'],
+      action: owner ? 'connect' : null,
+      canDisconnect: false,
+      ownerOnlyNote: !owner,
+    }
+  }
+  const account = `계정 ${s.email}`
+  if (s.status === 'needs_reconnect') {
+    return {
+      tone: 'bad',
+      title: '구글시트 · 연결이 끊겼어요',
+      lines: [account, '구글에서 권한을 취소했거나 시트가 삭제됐어요. 시트 숫자가 멈춰 있어요.'],
+      action: owner ? 'reconnect' : null,
+      canDisconnect: owner,
+      ownerOnlyNote: !owner,
+    }
+  }
+  const lines = [account]
+  let tone: GoogleSheetView['tone'] = 'ok'
+  if (!s.last_synced_at) {
+    tone = 'warn'
+    lines.push('아직 갱신되지 않았어요')
+  } else if (now.getTime() - new Date(s.last_synced_at).getTime() > STALE_MS) {
+    tone = 'warn'
+    lines.push(`갱신이 멈췄어요 · 마지막 갱신 ${sinceText(s.last_synced_at, now)}`)
+  } else {
+    lines.push(`마지막 갱신 ${sinceText(s.last_synced_at, now)}`)
+  }
+  if (tone === 'warn' && s.last_error) lines.push(`마지막 오류: ${GOOGLE_ERRORS[s.last_error] ?? s.last_error}`)
+  return { tone, title: '구글시트 · 연결됨', lines, action: null, canDisconnect: owner, ownerOnlyNote: !owner }
+}
+
+const GOOGLE_RETURN: Record<string, string> = {
+  denied: '구글에서 허용하지 않아 연결하지 않았어요.',
+  bad_state: '연결 시간이 지났어요. 다시 눌러 주세요.',
+  scope: '구글 화면에서 "Google Drive 파일" 권한에 체크해야 연결돼요. 다시 연결하면서 체크해 주세요.',
+  no_refresh_token: '구글이 연결 권한을 주지 않았어요. 구글 계정 → 서드 파티 앱에서 EGONHAUS를 지우고 다시 연결해 주세요.',
+}
+
+/** 구글 연결 후 ERP 설정으로 돌아왔을 때의 안내 (?google=ok&sheet=new 등) */
+export function googleReturnMessage(q: URLSearchParams): { tone: 'ok' | 'bad'; text: string } | null {
+  const g = q.get('google')
+  if (g === 'ok') {
+    return { tone: 'ok', text: q.get('sheet') === 'reused' ? '다시 연결했어요. 원래 시트를 계속 써요.' : '연결했어요. 새 시트를 만들었어요.' }
+  }
+  if (g === 'error') {
+    return { tone: 'bad', text: GOOGLE_RETURN[q.get('reason') ?? ''] ?? '구글 연결 중 문제가 생겼어요. 잠시 뒤 다시 해 주세요.' }
+  }
+  return null
+}

@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { erp } from '../client'
-import { check } from '../api'
-import { BTN_PRIMARY, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, RequireRole, useAction, useLoad } from '../ui'
+import { check, disconnectGoogle, loadGoogleSheet, startGoogleConnect } from '../api'
+import { googleReturnMessage, googleSheetView } from '../model'
+import { Badge, BTN_LINE, BTN_PRIMARY, BTN_TEXT, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, RequireRole, useAction, useLoad, useMe, type Tone } from '../ui'
 
 function Body() {
   const { data, error, setError, reload } = useLoad(async () => check(await erp.from('settings').select('rssi_threshold, online_seconds, block_oversell').eq('id', 1).single()), [])
@@ -71,12 +72,94 @@ function Body() {
   )
 }
 
+const GOOGLE_TONE: Record<'ok' | 'warn' | 'bad' | 'idle', Tone> = { ok: 'ok', warn: 'caution', bad: 'critical', idle: 'muted' }
+const GOOGLE_BADGE = { ok: '연결됨', warn: '확인 필요', bad: '끊김', idle: '연결 안 됨' }
+
+/** 구글시트 연결: 대표만 연결·끊기, 매니저는 상태만 본다 */
+function GooglePanel() {
+  const me = useMe()
+  const { data, error, setError, reload } = useLoad(loadGoogleSheet, [], 30_000)
+  const { busy, run } = useAction(reload, setError)
+  const [notice] = useState(() => googleReturnMessage(new URLSearchParams(window.location.search)))
+  const [confirming, setConfirming] = useState(false)
+
+  // 구글에서 돌아온 결과(?google=…)는 한 번만 보여 주고 주소에서 지운다
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('google')) return
+    for (const k of ['google', 'sheet', 'reason']) url.searchParams.delete(k)
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+  }, [])
+
+  if (!data) {
+    return <Panel title="구글시트">{error ? <div className="px-6 pb-6"><ErrorBox message={error} /></div> : <div className="px-6 pb-6"><Loading /></div>}</Panel>
+  }
+  const v = googleSheetView(data, me.role, new Date())
+
+  return (
+    <Panel title={v.title} meta={<Badge tone={GOOGLE_TONE[v.tone]}>{GOOGLE_BADGE[v.tone]}</Badge>}>
+      <div className="flex flex-col gap-3 px-6 pb-6">
+        {notice && (
+          <p role="status" className={`m-0 text-sm ${notice.tone === 'ok' ? 'text-ok-text' : 'text-critical-text'}`}>
+            {notice.text}
+          </p>
+        )}
+        <ErrorBox message={error} />
+        <div className="flex flex-col gap-1 normal-case">
+          {v.lines.map((line) => (
+            <p key={line} className="m-0 text-sm text-sub">
+              {line}
+            </p>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {data.connected && (
+            <a href={data.url} target="_blank" rel="noreferrer" className={`${BTN_LINE} inline-flex items-center`}>
+              시트 열기 ↗
+            </a>
+          )}
+          {v.action && (
+            <button type="button" disabled={busy !== null} onClick={() => run('connect', startGoogleConnect)} className={BTN_PRIMARY}>
+              {busy === 'connect' ? '구글로 이동 중…' : v.action === 'connect' ? '구글 계정으로 연결' : '다시 연결'}
+            </button>
+          )}
+          {v.canDisconnect &&
+            (confirming ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => run('disconnect', async () => { await disconnectGoogle(); setConfirming(false) })}
+                  className={BTN_PRIMARY}
+                >
+                  {busy === 'disconnect' ? '끊는 중…' : '정말 끊기'}
+                </button>
+                <button type="button" onClick={() => setConfirming(false)} className={BTN_TEXT}>
+                  취소
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={() => setConfirming(true)} className={BTN_LINE}>
+                연결 끊기
+              </button>
+            ))}
+        </div>
+        {confirming && <p className="m-0 text-xs text-sub">끊으면 시트는 드라이브에 남고 더 이상 갱신되지 않아요.</p>}
+        {v.ownerOnlyNote && <p className="m-0 text-xs text-sub">연결과 끊기는 대표만 할 수 있어요.</p>}
+      </div>
+    </Panel>
+  )
+}
+
 export default function Settings() {
   return (
     <>
       <PageHeader title="설정" sub="매장 전체에 바로 적용돼요. 변경은 작업 기록에 남아요." />
       <RequireRole min="manager">
-        <Body />
+        <div className="flex flex-col gap-6">
+          <Body />
+          <GooglePanel />
+        </div>
       </RequireRole>
     </>
   )

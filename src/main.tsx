@@ -9,6 +9,7 @@ import ProductPage from './pages/Product'
 import OrderPage from './pages/Order'
 import Admin from './pages/Admin'
 import { FittingPage, PickupPage } from './pages/Places'
+import Privacy from './pages/Privacy'
 
 // 직원용 ERP는 따로 받는다 (손님 화면 첫 로딩에 포함되지 않게). 손님용 실시간 조회(LiveProvider)도 돌리지 않는다
 const ErpApp = lazy(() => import('./erp/ErpApp'))
@@ -17,6 +18,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
       <Routes>
+        <Route path="/privacy" element={<Privacy />} />
         <Route
           path="/erp/*"
           element={

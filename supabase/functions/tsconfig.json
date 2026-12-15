@@ -1,0 +1,17 @@
+{
+  // Edge Function 타입 검사 전용 (Deno 없이 tsc로): npx tsc -p supabase/functions/tsconfig.json
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "types": [],
+    "paths": { "npm:@supabase/supabase-js@2": ["../../node_modules/@supabase/supabase-js"] }
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["**/*.test.ts"]
+}

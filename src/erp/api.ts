@@ -7,6 +7,7 @@ import {
   type OrderStatus,
   type OrderType,
   type RankRow,
+  type GoogleSheetStatus,
   type Role,
 } from './model'
 
@@ -133,4 +134,32 @@ export async function receiveStock(sku: string, qty: number) {
 
 export async function orderAction(order: string, action: OrderAction) {
   check(await erp.rpc('erp_order_action', { p_order: order, p_action: action }))
+}
+
+// ── 구글시트 연결 ──
+
+export async function loadGoogleSheet(): Promise<GoogleSheetStatus> {
+  return check(await erp.rpc('erp_google_sheet_status')) as unknown as GoogleSheetStatus
+}
+
+/** Edge Function google-sheets 호출 (로그인 세션 토큰이 같이 간다) */
+async function invokeGoogle(path: 'start' | 'disconnect', body: Record<string, unknown> = {}) {
+  const { data, error } = await erp.functions.invoke(`google-sheets/${path}`, { body })
+  if (error) {
+    const status = (error as { context?: { status?: number } }).context?.status
+    if (status === 403) throw new Error(errorMessage('forbidden'))
+    if (status === 503) throw new Error('구글 연결 설정이 아직 끝나지 않았어요. 관리자에게 알려 주세요.')
+    throw new Error(errorMessage(''))
+  }
+  return data as Record<string, unknown>
+}
+
+/** 구글 로그인·허용 화면으로 보낸다. 끝나면 /erp/settings?google=… 으로 돌아온다 */
+export async function startGoogleConnect(): Promise<void> {
+  const data = await invokeGoogle('start', { return_to: window.location.origin })
+  window.location.assign(String(data.url))
+}
+
+export async function disconnectGoogle(): Promise<void> {
+  await invokeGoogle('disconnect')
 }

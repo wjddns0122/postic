@@ -168,7 +168,7 @@ export default function Admin() {
             <div className="shrink-0 lg:hidden">
               <Wordmark />
             </div>
-            <p className="t-body hidden min-w-0 truncate text-sub md:block">직원 대시보드 · POSTIC 홍대점 3F</p>
+            <p className="t-body hidden min-w-0 truncate text-sub md:block">직원 대시보드 · EGONHAUS</p>
             <div className="flex-1" />
             {sim && <SimBadge />}
             <LivePill />
