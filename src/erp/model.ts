@@ -259,6 +259,7 @@ export function googleSheetView(s: GoogleSheetStatus, role: Role, now: Date): Go
 const GOOGLE_RETURN: Record<string, string> = {
   denied: '구글에서 허용하지 않아 연결하지 않았어요.',
   bad_state: '연결 시간이 지났어요. 다시 눌러 주세요.',
+  scope: '구글 화면에서 "Google Drive 파일" 권한에 체크해야 연결돼요. 다시 연결하면서 체크해 주세요.',
   no_refresh_token: '구글이 연결 권한을 주지 않았어요. 구글 계정 → 서드 파티 앱에서 EGONHAUS를 지우고 다시 연결해 주세요.',
 }
 

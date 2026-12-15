@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { authUrl, hashState, newState, nextRefreshToken, returnUrl, safeReturnTo, SCOPES } from './oauth.ts'
+import { authUrl, callbackResult, hasDriveScope, hashState, newState, nextRefreshToken, returnUrl, safeReturnTo, SCOPES } from './oauth.ts'
 
 describe('safeReturnTo', () => {
   it('keeps allowed origins', () => {
@@ -66,5 +66,24 @@ describe('returnUrl', () => {
     expect(returnUrl('https://egonhaus.kr', { google: 'ok', sheet: 'new' })).toBe(
       'https://egonhaus.kr/erp/settings?google=ok&sheet=new',
     )
+  })
+})
+
+describe('hasDriveScope', () => {
+  it('requires drive.file when Google lists the granted scopes', () => {
+    expect(hasDriveScope('openid https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email')).toBe(true)
+    expect(hasDriveScope('openid https://www.googleapis.com/auth/userinfo.email')).toBe(false)
+    expect(hasDriveScope(undefined)).toBe(true)
+  })
+})
+
+describe('callbackResult', () => {
+  it('reports ok only when the first sync did not lose the link', () => {
+    expect(callbackResult({ ok: true }, true)).toEqual({ google: 'ok', sheet: 'reused' })
+    expect(callbackResult({ ok: true }, false)).toEqual({ google: 'ok', sheet: 'new' })
+    expect(callbackResult({ error: 'rate' }, false)).toEqual({ google: 'ok', sheet: 'new' })
+    for (const lost of ['trashed', 'invalid_grant', 'not_found']) {
+      expect(callbackResult({ error: lost }, true)).toEqual({ google: 'error', reason: 'google' })
+    }
   })
 })

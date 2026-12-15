@@ -8,7 +8,17 @@
 // secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CRON_KEY (+ 선택 GOOGLE_REDIRECT_URI)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sameKey } from "../_shared/key.ts";
-import { authUrl, hashState, newState, nextRefreshToken, RETURN_TO, returnUrl, safeReturnTo } from "../_shared/oauth.ts";
+import {
+  authUrl,
+  callbackResult,
+  hasDriveScope,
+  hashState,
+  newState,
+  nextRefreshToken,
+  RETURN_TO,
+  returnUrl,
+  safeReturnTo,
+} from "../_shared/oauth.ts";
 import { INVENTORY_TAB, newSpreadsheetBody, SALES_TAB, setupRequests } from "../_shared/sheet.ts";
 import {
   batchUpdate,
@@ -18,6 +28,7 @@ import {
   exchangeCode,
   GoogleError,
   idClaims,
+  isTrashed,
   REDIRECT_URI,
   revoke,
 } from "./google.ts";
@@ -91,6 +102,10 @@ async function callback(req: Request) {
 
   try {
     const tok = await exchangeCode(code);
+    if (!hasDriveScope(tok.scope)) {
+      await revoke(tok.refresh_token ?? tok.access_token); // 쓸 수 없는 권한은 남기지 않는다
+      return back({ google: "error", reason: "scope" });
+    }
     const who = idClaims(tok.id_token);
     if (!who.sub) return back({ google: "error", reason: "google" });
     const { data: oldData } = await sb.rpc("gs_get_link");
@@ -99,12 +114,14 @@ async function callback(req: Request) {
     const refresh = nextRefreshToken({ received: tok.refresh_token, sameAccount, stored: old?.refresh_token ?? null });
     if (!refresh) return back({ google: "error", reason: "no_refresh_token" });
 
-    // 원래 시트가 새 토큰으로 열리면 그대로 쓴다. 못 열면(권한 취소·삭제) 새로 만든다
+    // 원래 시트가 새 토큰으로 열리고 휴지통에 없으면 그대로 쓴다. 못 열거나 휴지통이면 새로 만든다
     let sheet: { id: string; url: string; ids: { inventory: number; sales: number } } | null = null;
     if (old) {
       try {
-        const t = await ensureTabs(tok.access_token, old.spreadsheet_id, { inventory: old.inventory_sheet_id, sales: old.sales_sheet_id });
-        sheet = { id: old.spreadsheet_id, url: t.url, ids: t.ids };
+        if (!(await isTrashed(tok.access_token, old.spreadsheet_id))) {
+          const t = await ensureTabs(tok.access_token, old.spreadsheet_id, { inventory: old.inventory_sheet_id, sales: old.sales_sheet_id });
+          sheet = { id: old.spreadsheet_id, url: t.url, ids: t.ids };
+        }
       } catch (e) {
         if (!(e instanceof GoogleError) || (e.status !== 403 && e.status !== 404)) throw e;
       }
@@ -135,8 +152,11 @@ async function callback(req: Request) {
     });
     if (error) throw new Error(`gs_save_link: ${error.message}`);
 
-    await runSync(sb, { force: true }).catch((e) => console.error("first sync failed", e instanceof Error ? e.message : e));
-    return back({ google: "ok", sheet: reused ? "reused" : "new" });
+    const first = await runSync(sb, { force: true }).catch((e) => {
+      console.error("first sync failed", e instanceof Error ? e.message : String(e));
+      return { error: "internal" };
+    });
+    return back(callbackResult(first, reused));
   } catch (e) {
     console.error("google-sheets callback failed", e instanceof Error ? e.message : String(e));
     return back({ google: "error", reason: "google" });

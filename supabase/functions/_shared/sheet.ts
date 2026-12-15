@@ -15,7 +15,10 @@ const MONEY = { type: 'NUMBER', pattern: '#,##0' }
 const FIELDS = 'userEnteredValue,userEnteredFormat(backgroundColor,numberFormat,textFormat)'
 
 type Value = string | number
-type Cell = { userEnteredValue?: { stringValue: string } | { numberValue: number }; userEnteredFormat?: Record<string, unknown> }
+type Cell = {
+  userEnteredValue?: { stringValue: string } | { numberValue: number } | { formulaValue: string }
+  userEnteredFormat?: Record<string, unknown>
+}
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -23,6 +26,18 @@ const pad = (n: number) => String(n).padStart(2, '0')
 export function kstStamp(now: Date): string {
   const w = new Date(now.getTime() + 9 * 60 * 60 * 1000)
   return `${w.getUTCMonth() + 1}/${w.getUTCDate()} ${pad(w.getUTCHours())}:${pad(w.getUTCMinutes())}:${pad(w.getUTCSeconds())}`
+}
+
+const STALE_DAYS = '5/1440' // 5분
+
+/**
+ * 상태 줄을 수식으로 쓴다. 동기화가 멈추면 POSTIC이 더 쓰지 못하므로, 시트가 스스로 NOW()로 확인해서
+ * 마지막 갱신 뒤 5분이 지나면 맨 앞에 경고를 붙인다 (시트 시간대 Asia/Seoul, 1분마다 다시 계산)
+ */
+export function staleFormula(text: string, now: Date): string {
+  const serial = (now.getTime() + 9 * 60 * 60 * 1000) / 86_400_000 + 25569 // KST 시각의 시트 날짜 값
+  const quoted = `"${text.replace(/"/g, '""')}"`
+  return `=IF(NOW()-${serial.toFixed(6)}>${STALE_DAYS},"⚠ 갱신이 멈췄어요 · ERP 설정에서 확인해 주세요 · ","")&${quoted}`
 }
 
 const won = (n: number) => `${n < 0 ? '-' : ''}₩${String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`
@@ -51,6 +66,7 @@ function cell(v: Value, format?: Record<string, unknown>): Cell {
 /** 상태 줄 + 제목 + 데이터, 그리고 지난번보다 짧아진 만큼 빈 행 */
 function tabRows(p: {
   status: string
+  now: Date
   warn: boolean
   header: string[]
   data: { values: Value[]; money: number[]; alert?: boolean }[]
@@ -58,7 +74,14 @@ function tabRows(p: {
 }) {
   const width = p.header.length
   const rows: { values: Cell[] }[] = [
-    { values: [cell(p.status, p.warn ? { textFormat: { foregroundColor: WARN_TEXT } } : undefined)] },
+    {
+      values: [
+        {
+          userEnteredValue: { formulaValue: staleFormula(p.status, p.now) },
+          ...(p.warn ? { userEnteredFormat: { textFormat: { foregroundColor: WARN_TEXT } } } : {}),
+        },
+      ],
+    },
     { values: p.header.map((h) => cell(h, { textFormat: { bold: true } })) },
     ...p.data.map((d) => ({
       values: d.values.map((v, i) => {
@@ -104,6 +127,7 @@ export function syncRequests(p: {
 
   const inventory = tabRows({
     status: inventoryStatus(p.feed, stamp),
+    now: p.now,
     warn: !p.feed.gateway.alive || alerts,
     header: INVENTORY_HEADER,
     prev: p.prev.inventory,
@@ -115,6 +139,7 @@ export function syncRequests(p: {
   })
   const sales = tabRows({
     status: salesStatus(p.sales, stamp),
+    now: p.now,
     warn: false,
     header: SALES_HEADER,
     prev: p.prev.sales,
@@ -135,7 +160,7 @@ export function syncRequests(p: {
 export function newSpreadsheetBody(title: string): object {
   const tab = (t: string) => ({ properties: { title: t, gridProperties: { frozenRowCount: 2 } } })
   return {
-    properties: { title, locale: 'ko_KR', timeZone: 'Asia/Seoul' },
+    properties: { title, locale: 'ko_KR', timeZone: 'Asia/Seoul', autoRecalc: 'MINUTE' },
     sheets: [tab(INVENTORY_TAB), tab(SALES_TAB)],
   }
 }

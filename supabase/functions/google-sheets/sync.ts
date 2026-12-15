@@ -2,6 +2,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { buildFeed } from "../_shared/inventory.ts";
 import { loadInventoryInput } from "../_shared/inventory-load.ts";
+import { pages } from "../_shared/pages.ts";
 import { buildSales, kstMonthStart, SALES_LIMIT, type SaleOrder } from "../_shared/sales.ts";
 import { addTabRequest, INVENTORY_TAB, SALES_TAB, setupRequests, syncRequests } from "../_shared/sheet.ts";
 import { batchUpdate, getSpreadsheet, GoogleError, isTrashed, refreshAccess } from "./google.ts";
@@ -21,7 +22,6 @@ export type Link = {
 type Ids = { inventory: number; sales: number };
 
 const TRASH_CHECK_MS = 10 * 60_000;
-const PAGE = 1000; // Supabase API가 한 번에 돌려주는 최대 행 수
 const ORDER_COLS =
   "id, type, pickup_code, product_id, size, amount, pay_method, status, outcome, created_at, closed_at, handled_by, products(name)";
 
@@ -47,29 +47,18 @@ export async function ensureTabs(token: string, spreadsheetId: string, ids: Ids)
   return { ids: next, recreated: missing as string[], url: meta.spreadsheetUrl };
 }
 
-async function pages(fetchPage: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>, max: number) {
-  const out: unknown[] = [];
-  for (let from = 0; from < max; from += PAGE) {
-    const { data, error } = await fetchPage(from, Math.min(from + PAGE, max) - 1);
-    if (error) throw new Error("query_failed");
-    out.push(...(data ?? []));
-    if (!data || data.length < PAGE) break;
-  }
-  return out;
-}
-
 async function loadSales(sb: SupabaseClient, now: Date) {
   const since = `"${kstMonthStart(now).toISOString()}"`;
   const toOrder = (r: any): SaleOrder => ({ ...r, product_name: r.products?.name ?? null });
   const [recent, month, staff] = await Promise.all([
-    pages(
-      (a, b) => sb.from("orders").select(ORDER_COLS).eq("type", "purchase").order("created_at", { ascending: false }).range(a, b),
+    pages<any>(
+      (a, b) => sb.from("orders").select(ORDER_COLS).eq("type", "purchase").order("created_at", { ascending: false }).order("id").range(a, b),
       SALES_LIMIT,
     ),
-    pages(
+    pages<any>(
       (a, b) =>
         sb.from("orders").select(ORDER_COLS).eq("type", "purchase")
-          .or(`created_at.gte.${since},closed_at.gte.${since}`).order("created_at").range(a, b),
+          .or(`created_at.gte.${since},closed_at.gte.${since}`).order("created_at").order("id").range(a, b),
       100_000,
     ),
     sb.from("staff_members").select("user_id, display_name"),

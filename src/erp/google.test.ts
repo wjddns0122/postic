@@ -65,6 +65,10 @@ describe('googleReturnMessage', () => {
       text: '구글이 연결 권한을 주지 않았어요. 구글 계정 → 서드 파티 앱에서 EGONHAUS를 지우고 다시 연결해 주세요.',
     })
     expect(msg('google=error&reason=google')).toEqual({ tone: 'bad', text: '구글 연결 중 문제가 생겼어요. 잠시 뒤 다시 해 주세요.' })
+    expect(msg('google=error&reason=scope')).toEqual({
+      tone: 'bad',
+      text: '구글 화면에서 "Google Drive 파일" 권한에 체크해야 연결돼요. 다시 연결하면서 체크해 주세요.',
+    })
     expect(msg('tab=orders')).toBeNull()
   })
 })

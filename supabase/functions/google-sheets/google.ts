@@ -44,7 +44,7 @@ const bearer = (token: string, method = "GET", body?: unknown): RequestInit => (
 });
 
 export function exchangeCode(code: string) {
-  return call<{ refresh_token?: string; access_token: string; id_token: string }>(
+  return call<{ refresh_token?: string; access_token: string; id_token: string; scope?: string }>(
     "https://oauth2.googleapis.com/token",
     form({ code, client_id: CLIENT_ID(), client_secret: CLIENT_SECRET(), redirect_uri: REDIRECT_URI, grant_type: "authorization_code" }),
   );

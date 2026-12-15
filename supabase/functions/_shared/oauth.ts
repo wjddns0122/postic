@@ -55,3 +55,18 @@ export function nextRefreshToken(p: { received?: string; sameAccount: boolean; s
 export function returnUrl(returnTo: string, q: Record<string, string>): string {
   return `${returnTo}/erp/settings?${new URLSearchParams(q)}`
 }
+
+const DRIVE_FILE = 'https://www.googleapis.com/auth/drive.file'
+
+/** 구글 동의 화면에서 Drive 권한 체크를 풀면 시트를 만들 수 없다. scope가 안 오면 막지 않는다 */
+export function hasDriveScope(scope: string | undefined): boolean {
+  return scope === undefined || scope.split(/\s+/).includes(DRIVE_FILE)
+}
+
+/** 첫 동기화에서 연결을 잃었으면(휴지통·권한 취소·시트 없음) "연결했어요"라고 하지 않는다 */
+export function callbackResult(sync: { ok?: true; error?: string; skipped?: string }, reused: boolean): Record<string, string> {
+  if (sync.error === 'trashed' || sync.error === 'invalid_grant' || sync.error === 'not_found') {
+    return { google: 'error', reason: 'google' }
+  }
+  return { google: 'ok', sheet: reused ? 'reused' : 'new' }
+}

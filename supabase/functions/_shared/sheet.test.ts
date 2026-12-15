@@ -12,6 +12,7 @@ import {
   SALES_TAB,
   salesStatus,
   setupRequests,
+  staleFormula,
   syncRequests,
 } from './sheet.ts'
 
@@ -35,7 +36,7 @@ function sale(over: Partial<SaleRow> = {}): SaleRow {
 }
 const SALES: Sales = { summary: { today: { net: 13000, count: 2 }, month: { net: 413000, count: 9 } }, rows: [sale()] }
 
-type Cell = { userEnteredValue?: { stringValue?: string; numberValue?: number }; userEnteredFormat?: { backgroundColor?: unknown } }
+type Cell = { userEnteredValue?: { stringValue?: string; numberValue?: number; formulaValue?: string }; userEnteredFormat?: { backgroundColor?: unknown } }
 type UpdateCells = { updateCells: { range: { sheetId: number; startRowIndex: number; endRowIndex: number }; rows: { values: Cell[] }[] } }
 const cellsFor = (requests: object[], sheetId: number) =>
   (requests as UpdateCells[]).find((r) => r.updateCells?.range.sheetId === sheetId)!.updateCells
@@ -138,5 +139,26 @@ describe('spreadsheet setup', () => {
     expect(addTabRequest(SALES_TAB)).toEqual({
       addSheet: { properties: { title: SALES_TAB, gridProperties: { frozenRowCount: 2 } } },
     })
+  })
+})
+
+describe('stale status line', () => {
+  it('flags the line inside the sheet once 5 minutes pass without a sync', () => {
+    expect(staleFormula('마지막 갱신 12/15 19:00:00 · "x"', NOW)).toBe(
+      '=IF(NOW()-46371.791667>5/1440,"⚠ 갱신이 멈췄어요 · ERP 설정에서 확인해 주세요 · ","")&"마지막 갱신 12/15 19:00:00 · ""x"""',
+    )
+  })
+
+  it('writes both status cells as that formula', () => {
+    const { requests } = syncRequests({ ids: IDS, feed: feed([item()]), sales: SALES, now: NOW, prev: { inventory: 0, sales: 0 } })
+    for (const id of [IDS.inventory, IDS.sales]) {
+      const f = cellsFor(requests, id).rows[0].values[0].userEnteredValue?.formulaValue ?? ''
+      expect(f.startsWith('=IF(NOW()-46371.791667>5/1440,')).toBe(true)
+    }
+  })
+
+  it('recalculates NOW() every minute', () => {
+    const body = newSpreadsheetBody('t') as { properties: { autoRecalc: string; timeZone: string } }
+    expect(body.properties).toMatchObject({ autoRecalc: 'MINUTE', timeZone: 'Asia/Seoul' })
   })
 })
