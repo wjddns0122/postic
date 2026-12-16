@@ -116,7 +116,7 @@ begin
     select 1 from public.audit_log where action like 'google_sheets_%' and (coalesce(after::text, '') like '%tok-%' or coalesce(before::text, '') like '%tok-%')
   ), 'audit has no token';
 
-  -- 30초 동기화 작업
-  select count(*) into n from cron.job where jobname = 'google-sheets-sync' and schedule = '30 seconds';
+  -- 동기화 작업 (주기는 erp_07에서 본다)
+  select count(*) into n from cron.job where jobname = 'google-sheets-sync';
   assert n = 1, 'cron job scheduled';
 end $$;
