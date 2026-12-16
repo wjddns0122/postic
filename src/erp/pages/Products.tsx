@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { erp } from '../client'
-import { check } from '../api'
-import { formatMac, formatWon, roleAtLeast } from '../model'
+import { check, loadGoogleSheet } from '../api'
+import { formatMac, formatWon, roleAtLeast, sheetLocked, type GoogleSheetStatus } from '../model'
 import { Badge, BTN_LINE, BTN_PRIMARY, BTN_QUIET, BTN_TEXT, Empty, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, TABLE, TableBox, Tabs, TD, TH, useAction, useLoad, useMe, type Tone } from '../ui'
 
 type Status = 'active' | 'hidden' | 'archived'
@@ -19,6 +19,16 @@ type Product = {
   mac: string | null
   major: number | null
   minor: number | null
+  ledger_no: number | null
+  purchased_on: string | null
+  location: string | null
+  measurements: string | null
+  condition_grade: string | null
+  selling_point: string | null
+  flaws: string | null
+  care: string | null
+  supplier: string | null
+  sales_channel: string | null
 }
 type Sku = { sku_id: string; product_id: string; size: string; on_hand: number; reorder_point: number; active: boolean; sort: number; low: boolean; cost: number | null }
 
@@ -28,15 +38,18 @@ const STATUS: Record<Status, { label: string; tone: Tone }> = {
   archived: { label: '보관', tone: 'muted' },
 }
 
+const LEDGER_COLS = 'ledger_no, purchased_on, location, measurements, condition_grade, selling_point, flaws, care, supplier, sales_channel'
+
 async function loadAll() {
-  const [p, s, c] = await Promise.all([
-    erp.from('products').select('id, name, brand, price, color, material, category, status, image_url, hanger, mac, major, minor').order('sort'),
+  const [p, s, c, sheet] = await Promise.all([
+    erp.from('products').select(`id, name, brand, price, color, material, category, status, image_url, hanger, mac, major, minor, ${LEDGER_COLS}`).order('sort'),
     erp.from('erp_stock_view').select('sku_id, product_id, size, on_hand, reorder_point, active, sort, low').order('sort'),
     erp.from('sku_costs').select('sku_id, cost'), // manager 이상만 행이 온다
+    loadGoogleSheet().catch((): GoogleSheetStatus | null => null), // 직원(staff)은 볼 수 없다
   ])
   const costs = new Map((check(c) ?? []).map((r) => [r.sku_id, r.cost]))
   const skus = (check(s) ?? []).map((r) => ({ ...r, cost: costs.get(r.sku_id!) ?? null }) as Sku)
-  return { products: (check(p) ?? []) as Product[], skus }
+  return { products: (check(p) ?? []) as unknown as Product[], skus, sheet }
 }
 
 function SkuRow({ s, canEdit, busy, onSave }: { s: Sku; canEdit: boolean; busy: boolean; onSave: (v: { reorder: number; active: boolean; cost: number | null }) => void }) {
@@ -71,7 +84,21 @@ function SkuRow({ s, canEdit, busy, onSave }: { s: Sku; canEdit: boolean; busy: 
   )
 }
 
-function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canEdit: boolean; busy: string | null; run: (key: string, fn: () => Promise<unknown>) => Promise<boolean> }) {
+/** 시트 원장 칸 (시트에서만 고친다) */
+const LEDGER_FIELDS: [keyof Product, string][] = [
+  ['ledger_no', 'No.'],
+  ['purchased_on', '매입일자'],
+  ['location', '보관위치'],
+  ['condition_grade', '상태등급'],
+  ['measurements', '실측'],
+  ['selling_point', '셀링포인트'],
+  ['flaws', '하자'],
+  ['care', 'Care'],
+  ['supplier', '매입처'],
+  ['sales_channel', '판매채널'],
+]
+
+function Detail({ p, skus, canEdit, canEditTag, busy, run }: { p: Product; skus: Sku[]; canEdit: boolean; canEditTag: boolean; busy: string | null; run: (key: string, fn: () => Promise<unknown>) => Promise<boolean> }) {
   const [form, setForm] = useState(p)
   const [size, setSize] = useState('')
   const [mac, setMac] = useState('')
@@ -141,6 +168,20 @@ function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canE
         )}
       </form>
 
+      {LEDGER_FIELDS.some(([k]) => p[k] != null && p[k] !== '') && (
+        <div className="flex flex-col gap-3 border-b border-ink p-5">
+          <h2 className="m-0 text-[17px] font-extrabold">원장</h2>
+          <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">
+            {LEDGER_FIELDS.filter(([k]) => p[k] != null && p[k] !== '').map(([k, label]) => (
+              <div key={k} className="contents">
+                <dt className="text-xs text-sub">{label}</dt>
+                <dd className={`m-0 normal-case ${k === 'ledger_no' || k === 'purchased_on' ? MONO : ''}`}>{String(p[k])}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+
       <div className="flex flex-col gap-3 border-b border-ink p-5">
         <h2 className="m-0 text-[17px] font-extrabold">사이즈 · 재고</h2>
         <TableBox>
@@ -173,7 +214,9 @@ function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canE
           </table>
         </TableBox>
         {skus.length === 0 && <p className="m-0 text-sm text-sub">사이즈가 없어요. 사이즈를 추가해야 재고를 관리할 수 있어요.</p>}
-        <p className="m-0 text-xs text-sub">재고 수량은 재고 메뉴에서 입고·실사로 바꿔요. 원가는 매니저 이상만 보여요.</p>
+        <p className="m-0 text-xs text-sub">
+          {canEditTag && !canEdit ? '사이즈·재고·원가는 구글시트에서 고쳐요.' : '재고 수량은 재고 메뉴에서 입고·실사로 바꿔요.'} 원가는 매니저 이상만 보여요.
+        </p>
         {canEdit && (
           <form
             onSubmit={async (e) => {
@@ -201,7 +244,7 @@ function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canE
               {p.major}-{p.minor}
             </span>
             <span className={`${MONO} text-[13px]`}>{formatMac(p.mac)}</span>
-            {canEdit && (
+            {canEditTag && (
               <button type="button" onClick={() => run(`tag:${p.id}`, async () => check(await erp.rpc('erp_link_tag', { p_product: p.id, p_mac: null as unknown as string })))} className={BTN_TEXT}>
                 연결 해제
               </button>
@@ -210,7 +253,7 @@ function Detail({ p, skus, canEdit, busy, run }: { p: Product; skus: Sku[]; canE
         ) : (
           <p className="m-0 text-sm text-sub">연결된 비콘이 없어요.</p>
         )}
-        {canEdit && (
+        {canEditTag && (
           <form
             onSubmit={async (e) => {
               e.preventDefault()
@@ -241,9 +284,11 @@ export default function Products() {
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
   const [newPrice, setNewPrice] = useState('')
-  const { data, error, setError, reload } = useLoad(loadAll, [])
+  const { data, error, setError, reload } = useLoad(loadAll, [], 10_000) // 시트에서 고친 값이 10초 안에 보이게
   const { busy, run } = useAction(reload, setError)
 
+  const locked = sheetLocked(data?.sheet ?? null)
+  const sheetUrl = data?.sheet?.connected ? data.sheet.url : null
   const products = data?.products ?? []
   const count = (s: Status) => products.filter((p) => p.status === s).length
   const list = products.filter((p) => (tab === 'all' || p.status === tab) && `${p.name} ${p.brand} ${p.id}`.toLowerCase().includes(q.trim().toLowerCase()))
@@ -270,17 +315,27 @@ export default function Products() {
     <>
       <PageHeader
         title="상품"
-        sub={`${products.length}개 · 새 상품은 '숨김'으로 만들어지고, 판매 중으로 바꾸면 손님에게 보여요.`}
+        sub={
+          locked
+            ? `${products.length}개 · 구글시트에서 관리 중이에요. 상품 정보·재고는 시트에서 고치면 10초 안에 여기 반영돼요. 사진·태그는 여기서 바꿔요.`
+            : `${products.length}개 · 새 상품은 '숨김'으로 만들어지고, 판매 중으로 바꾸면 손님에게 보여요.`
+        }
         actions={
-          canEdit && (
-            <button type="button" onClick={() => setCreating((v) => !v)} className={BTN_PRIMARY}>
-              상품 등록
-            </button>
+          locked && sheetUrl ? (
+            <a href={sheetUrl} target="_blank" rel="noreferrer" className={`${BTN_PRIMARY} inline-flex items-center`}>
+              시트에서 고치기 ↗
+            </a>
+          ) : (
+            canEdit && (
+              <button type="button" onClick={() => setCreating((v) => !v)} className={BTN_PRIMARY}>
+                상품 등록
+              </button>
+            )
           )
         }
       />
       <ErrorBox message={error} />
-      {creating && (
+      {creating && !locked && (
         <form onSubmit={create} className="flex flex-wrap items-end gap-3 border border-ink bg-surface p-5">
           <div className="flex flex-col gap-1">
             <label htmlFor="c-name" className="text-xs font-medium text-sub">
@@ -375,7 +430,7 @@ export default function Products() {
               </TableBox>
             )}
           </Panel>
-          {current && <Detail key={current.id} p={current} skus={skusOf(current.id)} canEdit={canEdit} busy={busy} run={run} />}
+          {current && <Detail key={current.id} p={current} skus={skusOf(current.id)} canEdit={canEdit && !locked} canEditTag={canEdit} busy={busy} run={run} />}
         </div>
       )}
       {!canEdit && <p className="m-0 text-xs text-sub">상품 정보 수정은 매니저 이상만 할 수 있어요.</p>}

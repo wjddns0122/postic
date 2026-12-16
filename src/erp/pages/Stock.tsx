@@ -1,20 +1,22 @@
 import { useState, type FormEvent } from 'react'
 import { erp } from '../client'
-import { check, receiveStock } from '../api'
-import { formatDelta, reasonLabel, roleAtLeast, seoulStamp } from '../model'
+import { check, loadGoogleSheet, receiveStock } from '../api'
+import { formatDelta, reasonLabel, roleAtLeast, seoulStamp, sheetLocked, type GoogleSheetStatus } from '../model'
 import { Badge, BTN_PRIMARY, BTN_QUIET, BTN_TEXT, Empty, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, TABLE, TableBox, Tabs, TD, TH, useAction, useLoad, useMe } from '../ui'
 
 type Row = { sku_id: string; product_name: string; size: string; on_hand: number; reorder_point: number; low: boolean; active: boolean }
 type Move = { id: number; delta: number; reason: string; note: string | null; created_at: string; sku_id: string; product_name: string; who: string }
 
 async function loadStock() {
-  const [s, m, staff] = await Promise.all([
+  const [s, m, staff, sheet] = await Promise.all([
     erp.from('erp_stock_view').select('sku_id, product_name, size, on_hand, reorder_point, low, active, sort').order('product_name').order('sort'),
     erp.from('inventory_movements').select('id, delta, reason, note, created_at, sku_id, actor, skus(products(name))').order('created_at', { ascending: false }).limit(30),
     erp.from('staff_members').select('user_id, display_name'),
+    loadGoogleSheet().catch((): GoogleSheetStatus | null => null), // 직원(staff)은 볼 수 없다
   ])
   const names = new Map((check(staff) ?? []).map((x) => [x.user_id, x.display_name]))
   return {
+    sheet,
     rows: (check(s) ?? []) as Row[],
     moves: (check(m) ?? []).map((x) => ({
       id: x.id,
@@ -24,7 +26,7 @@ async function loadStock() {
       created_at: x.created_at,
       sku_id: x.sku_id,
       product_name: x.skus?.products?.name ?? '',
-      who: x.actor ? names.get(x.actor) || '직원' : x.reason === 'sale' || x.reason === 'return' ? '주문' : '시스템',
+      who: x.actor ? names.get(x.actor) || '직원' : x.reason === 'sale' || x.reason === 'return' ? '주문' : x.note?.startsWith('시트') ? '구글시트' : '시스템',
     })) as Move[],
   }
 }
@@ -68,9 +70,11 @@ export default function Stock() {
   const manager = roleAtLeast(me.role, 'manager')
   const [filter, setFilter] = useState<'all' | 'low'>('all')
   const [open, setOpen] = useState<{ sku: string; mode: 'receive' | 'count' } | null>(null)
-  const { data, error, setError, reload } = useLoad(loadStock, [], 15_000)
+  const { data, error, setError, reload } = useLoad(loadStock, [], 10_000) // 시트 수정이 10초 안에 보이게
   const { busy, run } = useAction(reload, setError)
 
+  const locked = sheetLocked(data?.sheet ?? null)
+  const sheetUrl = data?.sheet?.connected ? data.sheet.url : null
   const rows = (data?.rows ?? []).filter((r) => r.active && (filter === 'all' || r.low))
   const total = (data?.rows ?? []).filter((r) => r.active).reduce((s, r) => s + Math.max(r.on_hand, 0), 0)
 
@@ -87,7 +91,22 @@ export default function Stock() {
 
   return (
     <>
-      <PageHeader title="재고" sub={`판매 중 SKU 기준 ${total}벌 · 재고 수량은 입출고 기록을 더한 값이에요.`} />
+      <PageHeader
+        title="재고"
+        sub={
+          locked
+            ? `판매 중 SKU 기준 ${total}벌 · 구글시트에서 관리 중이에요. 재고는 시트에서 고치면 10초 안에 여기 반영돼요.`
+            : `판매 중 SKU 기준 ${total}벌 · 재고 수량은 입출고 기록을 더한 값이에요.`
+        }
+        actions={
+          locked &&
+          sheetUrl && (
+            <a href={sheetUrl} target="_blank" rel="noreferrer" className={`${BTN_PRIMARY} inline-flex items-center`}>
+              시트에서 고치기 ↗
+            </a>
+          )
+        }
+      />
       <ErrorBox message={error} />
       <Tabs
         label="재고 보기"
@@ -140,7 +159,7 @@ export default function Stock() {
                           {r.on_hand <= 0 ? <Badge tone="critical">품절</Badge> : r.low ? <Badge tone="caution">부족</Badge> : <Badge tone="ok">정상</Badge>}
                         </td>
                         <td className={`${TD} text-right`}>
-                          {open?.sku !== r.sku_id && (
+                          {!locked && open?.sku !== r.sku_id && (
                             <div className="flex justify-end gap-2">
                               <button type="button" onClick={() => setOpen({ sku: r.sku_id, mode: 'receive' })} className={BTN_QUIET} aria-label={`${r.sku_id} 입고`}>
                                 입고
@@ -182,7 +201,7 @@ export default function Stock() {
           </Panel>
         </div>
       )}
-      {!manager && <p className="m-0 text-xs text-sub">실사로 맞추기(재고 조정·분실)는 매니저 이상만 할 수 있어요.</p>}
+      {!manager && !locked && <p className="m-0 text-xs text-sub">실사로 맞추기(재고 조정·분실)는 매니저 이상만 할 수 있어요.</p>}
     </>
   )
 }

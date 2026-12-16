@@ -103,3 +103,27 @@ export async function revoke(token: string): Promise<void> {
     /* best effort */
   }
 }
+
+/** sheetId 기준으로 값 읽기 (탭 이름이 바뀌어도 된다). 날짜는 시트 날짜 값(숫자)로 */
+export async function valuesByFilter(token: string, id: string, gridRanges: object[]): Promise<unknown[][][]> {
+  const r = await call<{ valueRanges?: { valueRange?: { values?: unknown[][] } }[] }>(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values:batchGetByDataFilter`,
+    bearer(token, "POST", {
+      dataFilters: gridRanges.map((gridRange) => ({ gridRange })),
+      majorDimension: "ROWS",
+      valueRenderOption: "UNFORMATTED_VALUE",
+      dateTimeRenderOption: "SERIAL_NUMBER",
+    }),
+  );
+  return (r.valueRanges ?? []).map((v) => v.valueRange?.values ?? []);
+}
+
+/** 한 탭에 걸린 보호 범위 id들 (원장 배치로 바꿀 때 옛 보호를 지우려고) */
+export async function protectedRangeIds(token: string, id: string, sheetId: number): Promise<number[]> {
+  const r = await call<{ sheets?: { properties: { sheetId: number }; protectedRanges?: { protectedRangeId: number }[] }[] }>(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}?fields=sheets(properties.sheetId,protectedRanges.protectedRangeId)`,
+    bearer(token),
+  );
+  const tab = (r.sheets ?? []).find((s) => s.properties.sheetId === sheetId);
+  return (tab?.protectedRanges ?? []).map((p) => p.protectedRangeId);
+}

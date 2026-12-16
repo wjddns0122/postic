@@ -10,6 +10,8 @@ declare
   n int;
 begin
   perform pg_temp.as_admin();
+  -- 실DB에 구글시트가 연결돼 있으면 직원 재고 수정이 잠긴다. 이 테스트는 잠금 없는 ERP를 본다 (롤백되므로 실제 연결은 그대로)
+  delete from private.google_sheet_link;
   m := pg_temp.mk_user('erp-t-mgr@test.dev');
   s := pg_temp.mk_user('erp-t-staff@test.dev');
   insert into public.staff_members (user_id, role) values (m, 'manager'), (s, 'staff');

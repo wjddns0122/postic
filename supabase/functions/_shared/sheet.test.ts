@@ -3,7 +3,6 @@ import type { Feed, FeedRow } from './inventory.ts'
 import type { Sales, SaleRow } from './sales.ts'
 import {
   addTabRequest,
-  INVENTORY_HEADER,
   INVENTORY_TAB,
   inventoryStatus,
   kstStamp,
@@ -12,8 +11,8 @@ import {
   SALES_TAB,
   salesStatus,
   setupRequests,
+  salesTabRequests,
   staleFormula,
-  syncRequests,
 } from './sheet.ts'
 
 const NOW = new Date('2026-12-15T10:00:00Z') // KST 12/15 19:00:00
@@ -68,49 +67,28 @@ describe('status lines', () => {
   })
 })
 
-describe('syncRequests', () => {
-  it('writes status, header and data rows and reports the new counts', () => {
-    const { requests, counts } = syncRequests({ ids: IDS, feed: feed([item(), item(), item()]), sales: SALES, now: NOW, prev: { inventory: 0, sales: 0 } })
-    const inv = cellsFor(requests, IDS.inventory)
-    expect(inv.range).toMatchObject({ startRowIndex: 0, endRowIndex: 5 })
-    expect(inv.rows).toHaveLength(5)
-    expect(inv.rows[1].values.map(text)).toEqual(INVENTORY_HEADER)
-    expect(inv.rows[2].values.map(text)).toEqual([1, 'A7-32F1', '자켓', 'X', 'HG-01 · A-01', 129000, 1, '판매중', '●', '방금', ''])
-    expect(counts).toEqual({ inventory: 5, sales: 3 })
+describe('salesTabRequests', () => {
+  it('writes status, header and sale rows and reports the new count', () => {
+    const { requests, count } = salesTabRequests({ sheetId: IDS.sales, sales: SALES, now: NOW, prev: 0 })
     const sal = cellsFor(requests, IDS.sales)
     expect(sal.rows[1].values.map(text)).toEqual(SALES_HEADER)
     expect(sal.rows[2].values[5].userEnteredValue).toEqual({ numberValue: 89000 })
+    expect(count).toBe(3)
   })
 
   it('blanks rows left over from a longer previous write', () => {
-    const { requests, counts } = syncRequests({ ids: IDS, feed: feed([item(), item(), item()]), sales: SALES, now: NOW, prev: { inventory: 9, sales: 3 } })
-    const inv = cellsFor(requests, IDS.inventory)
-    expect(inv.range.endRowIndex).toBe(9)
-    expect(inv.rows).toHaveLength(9)
-    for (const r of inv.rows.slice(5)) {
-      expect(r.values).toHaveLength(INVENTORY_HEADER.length)
-      expect(r.values.every((c) => c.userEnteredValue === undefined)).toBe(true)
-    }
-    expect(counts.inventory).toBe(5)
+    const { requests, count } = salesTabRequests({ sheetId: IDS.sales, sales: SALES, now: NOW, prev: 9 })
+    const sal = cellsFor(requests, IDS.sales)
+    expect(sal.range.endRowIndex).toBe(9)
+    for (const r of sal.rows.slice(3)) expect(r.values.every((c) => c.userEnteredValue === undefined)).toBe(true)
+    expect(count).toBe(3)
   })
 
-  it('colours alert rows only', () => {
-    const { requests } = syncRequests({
-      ids: IDS, feed: feed([item({ alert: '⚠ 태그 신호가 한 번도 안 잡힘' }), item()]), sales: SALES, now: NOW, prev: { inventory: 0, sales: 0 },
-    })
-    const inv = cellsFor(requests, IDS.inventory)
-    expect(inv.rows[2].values[0].userEnteredFormat?.backgroundColor).toBeDefined()
-    expect(inv.rows[3].values[0].userEnteredFormat?.backgroundColor).toBeUndefined()
-  })
-
-  it('grows each tab to fit the rows it writes', () => {
+  it('grows the tab to fit 2,000 sales', () => {
     const many: Sales = { ...SALES, rows: Array.from({ length: 2000 }, () => sale()) }
-    const { requests } = syncRequests({ ids: IDS, feed: feed([item()]), sales: many, now: NOW, prev: { inventory: 0, sales: 0 } })
-    const grow = (requests as { updateSheetProperties?: { properties: { sheetId: number; gridProperties: { rowCount: number } } } }[])
-      .filter((r) => r.updateSheetProperties)
-      .map((r) => [r.updateSheetProperties!.properties.sheetId, r.updateSheetProperties!.properties.gridProperties.rowCount])
-    expect(grow).toEqual([[IDS.inventory, 1000], [IDS.sales, 2002]])
-    expect(requests.findIndex((r) => 'updateSheetProperties' in r)).toBeLessThan(requests.findIndex((r) => 'updateCells' in r))
+    const { requests } = salesTabRequests({ sheetId: IDS.sales, sales: many, now: NOW, prev: 0 })
+    const grow = (requests as { updateSheetProperties?: { properties: { gridProperties: { rowCount: number } } } }[]).find((r) => r.updateSheetProperties)
+    expect(grow?.updateSheetProperties?.properties.gridProperties.rowCount).toBe(2002)
   })
 })
 
@@ -149,12 +127,10 @@ describe('stale status line', () => {
     )
   })
 
-  it('writes both status cells as that formula', () => {
-    const { requests } = syncRequests({ ids: IDS, feed: feed([item()]), sales: SALES, now: NOW, prev: { inventory: 0, sales: 0 } })
-    for (const id of [IDS.inventory, IDS.sales]) {
-      const f = cellsFor(requests, id).rows[0].values[0].userEnteredValue?.formulaValue ?? ''
-      expect(f.startsWith('=IF(NOW()-46371.791667>5/1440,')).toBe(true)
-    }
+  it('writes the sales status cell as that formula', () => {
+    const { requests } = salesTabRequests({ sheetId: IDS.sales, sales: SALES, now: NOW, prev: 0 })
+    const f = cellsFor(requests, IDS.sales).rows[0].values[0].userEnteredValue?.formulaValue ?? ''
+    expect(f.startsWith('=IF(NOW()-46371.791667>5/1440,')).toBe(true)
   })
 
   it('recalculates NOW() every minute', () => {
