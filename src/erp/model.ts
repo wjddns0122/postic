@@ -208,6 +208,8 @@ const GOOGLE_ERRORS: Record<string, string> = {
   invalid_grant: '구글 권한 취소',
   not_found: '시트 없음',
   trashed: '시트가 휴지통에 있음',
+  header: '시트 2행 제목이 바뀜',
+  rows_moved: '시트 줄을 옮기는 중이라 다음 차례에 맞춤',
 }
 
 function sinceText(iso: string, now: Date) {

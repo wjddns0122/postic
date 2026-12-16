@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   LEDGER_HEADER,
+  ownerCells,
   type DbRow,
   type LedgerFields,
   parseDate,
@@ -229,5 +230,29 @@ describe('planSync: DB-side changes and conflicts', () => {
     const p = plan([row(fields({ price: 1 }), 'AB-0001/M')], {}, [db('AB-0001/M')])
     expect(p.updates).toEqual([])
     expect(p.writes).toEqual([{ sku_id: 'AB-0001/M', changes: { price: 89000 } }])
+  })
+
+  it('treats a sheet value already equal to the DB as agreement (no update, no conflict)', () => {
+    const cells = toCells(fields({ price: 99000, stock: 3 }))
+    const p = plan([[...cells, 'AB-0001/M']], { 'AB-0001/M': fields() }, [db('AB-0001/M', { price: 99000, stock: 3 })])
+    expect(p.updates).toEqual([])
+    expect(p.writes).toEqual([])
+    expect(p.alerts).toEqual({})
+  })
+})
+
+describe('ownerCells', () => {
+  it('turns DB-side changes into cell writes, state and stock together', () => {
+    const cur = new Map([['AB-0001/M', fields({ stock: 0, flaws: null })]])
+    const cells = ownerCells([{ sku_id: 'AB-0001/M', changes: { stock: 0, flaws: null } }], { 'AB-0001/M': 4 }, cur)
+    expect(cells).toEqual([
+      { row: 4, col: 11, value: null },
+      { row: 4, col: 16, value: '판매완료' },
+      { row: 4, col: 19, value: 0 },
+    ])
+  })
+
+  it('skips rows it cannot place', () => {
+    expect(ownerCells([{ sku_id: 'ZZ-0001/M', changes: { price: 1 } }], {}, new Map())).toEqual([])
   })
 })

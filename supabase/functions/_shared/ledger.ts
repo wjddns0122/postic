@@ -256,8 +256,9 @@ export function planSync(input: PlanInput, newId: () => string): Plan {
         if (!same(v, d.fields[c.key])) (writes as Record<string, unknown>)[c.key] = d.fields[c.key]
         continue
       }
+      if (same(v, d.fields[c.key])) continue // 시트와 DB가 이미 같으면 할 일 없음
       if (!same(v, s[c.key])) (changes as Record<string, unknown>)[c.key] = v
-      else if (!same(d.fields[c.key], s[c.key])) (writes as Record<string, unknown>)[c.key] = d.fields[c.key]
+      else (writes as Record<string, unknown>)[c.key] = d.fields[c.key]
     }
 
     // 판매상태·재고
@@ -282,12 +283,14 @@ export function planSync(input: PlanInput, newId: () => string): Plan {
       }
       if (stockOk && stockIn !== s.stock) stock = stockIn as number
       const dbMoved = d.fields.stock !== s.stock
-      if (status !== s.status) changes.status = status
-      if (dbMoved) {
+      if (status !== s.status && status !== d.fields.status) changes.status = status
+      if (stock === d.fields.stock) {
+        // 시트가 이미 DB와 같은 재고 (앞 차례에 반영됨) -> 할 일 없음
+      } else if (dbMoved) {
         writes.stock = d.fields.stock
         if (stock !== s.stock) notes.push('⚠ 방금 판매돼서 시트의 재고 수정은 반영하지 않았어요')
       } else if (stock !== s.stock) changes.stock = stock
-      if (!changes.status && d.fields.status !== s.status) writes.status = d.fields.status
+      if (!changes.status && status !== d.fields.status && d.fields.status !== s.status) writes.status = d.fields.status
     }
 
     // 같은 상품의 다른 줄이 이번에 이미 바꾼 상품 단위 칸은 위 줄을 따른다
@@ -309,4 +312,33 @@ export function planSync(input: PlanInput, newId: () => string): Plan {
 
   plan.restore = input.db.filter((r) => !(r.sku_id in plan.rowOf)).map((r) => r.sku_id)
   return plan
+}
+
+/** 필드 -> A..T 열 번호 */
+export const FIELD_COL: Record<keyof LedgerFields, number> = {
+  ledger_no: 0, purchased_on: 1, location: 2, brand: 3, category: 4, name: 5, color: 6, size: 7, measurements: 8,
+  condition_grade: 9, selling_point: 10, flaws: 11, material: 12, care: 13, cost: 14, price: 15, status: 16,
+  supplier: 17, sales_channel: 18, stock: 19,
+}
+
+/** DB에서 바뀐 값을 시트 칸 쓰기로. 재고·상태가 바뀌면 판매상태(Q)와 재고(T)를 같이 쓴다 */
+export function ownerCells(
+  writes: Plan['writes'],
+  rowOf: Record<string, number>,
+  current: Map<string, LedgerFields>,
+): { row: number; col: number; value: string | number | null }[] {
+  const out: { row: number; col: number; value: string | number | null }[] = []
+  for (const w of writes) {
+    const row = rowOf[w.sku_id]
+    const f = current.get(w.sku_id)
+    if (row === undefined || !f) continue
+    const cells = toCells(f)
+    const cols = new Set(Object.keys(w.changes).map((k) => FIELD_COL[k as keyof LedgerFields]))
+    if ('stock' in w.changes || 'status' in w.changes) {
+      cols.add(COL.status)
+      cols.add(COL.stock)
+    }
+    for (const col of [...cols].sort((a, b) => a - b)) out.push({ row, col, value: cells[col] === '' ? null : cells[col] })
+  }
+  return out
 }

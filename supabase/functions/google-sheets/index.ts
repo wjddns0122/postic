@@ -116,11 +116,13 @@ async function callback(req: Request) {
 
     // 원래 시트가 새 토큰으로 열리고 휴지통에 없으면 그대로 쓴다. 못 열거나 휴지통이면 새로 만든다
     let sheet: { id: string; url: string; ids: { inventory: number; sales: number } } | null = null;
+    let relayout = false; // 재고 탭을 새로 만들었으면 원장 배치를 다시 쓴다
     if (old) {
       try {
         if (!(await isTrashed(tok.access_token, old.spreadsheet_id))) {
           const t = await ensureTabs(tok.access_token, old.spreadsheet_id, { inventory: old.inventory_sheet_id, sales: old.sales_sheet_id });
           sheet = { id: old.spreadsheet_id, url: t.url, ids: t.ids };
+          relayout = t.recreated.includes("inventory");
         }
       } catch (e) {
         if (!(e instanceof GoogleError) || (e.status !== 403 && e.status !== 404)) throw e;
@@ -151,6 +153,7 @@ async function callback(req: Request) {
       },
     });
     if (error) throw new Error(`gs_save_link: ${error.message}`);
+    if (relayout) await sb.rpc("gs_set_layout", { p_layout: 1 });
 
     const first = await runSync(sb, { force: true }).catch((e) => {
       console.error("first sync failed", e instanceof Error ? e.message : String(e));
