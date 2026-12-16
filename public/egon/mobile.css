@@ -1,6 +1,14 @@
 /* EGON HAUS 폰 레이아웃 (600px 이하). 데스크톱은 그대로 */
 @media (max-width:600px){
-  body{overflow-x:clip;padding-bottom:calc(64px + env(safe-area-inset-bottom));position:relative}
+  /* body 높이를 화면 높이로 고정하면(데스크톱의 height:100%) 아래 여백이 첫 화면 끝에 붙어
+     마지막 내용·footer가 하단 탭 바에 가려진다. 폰에선 높이를 풀어 여백이 내용 끝에 오게 한다 */
+  html,body{height:auto}
+  body{min-height:100%;overflow-x:clip;padding-bottom:calc(64px + env(safe-area-inset-bottom));position:relative}
+  /* 레일처럼 한 화면짜리 view는 '보이는 화면 - 위 바 56 - 탭 바 64'에 맞춰 footer가 탭 바 바로 위에 오게 */
+  main{min-height:calc(100vh - 120px - env(safe-area-inset-bottom))}
+  @supports (height:100dvh){main{min-height:calc(100dvh - 120px - env(safe-area-inset-bottom))}}
+  /* 알림은 탭 바 위로 */
+  #toast{bottom:calc(76px + env(safe-area-inset-bottom)) !important}
   /* 위: 로고 + 상태, 아래: 탭 바 */
   .nav{min-height:56px;padding:0 16px;display:flex;flex-wrap:nowrap;justify-content:space-between;gap:8px}
   .logo{font-size:20px}
