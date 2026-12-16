@@ -393,7 +393,7 @@ function renderRail(idx) {
     $('#rSub').innerHTML = `게이트 ${h.gate} · <b>${on}/${items.length}벌</b> 인식`;
     $('#dots').innerHTML = HANGERS.map((_, k) => `<i style="width:${k === i ? 28 : 8}px;background:${k === i ? '#111' : '#d0d0d0'}"></i>`).join('');
     const last = i === HANGERS.length - 1, first = i === 0;
-    $('#prev').className = 'arr' + (last ? ' on' : '') + (first ? ' dim' : '');
+    $('#prev').className = 'arr' + (last && !first ? ' on' : '') + (first ? ' dim' : '');
     $('#next').className = 'arr' + (last ? ' dim' : ' on');
     $('#prev').disabled = first; $('#next').disabled = last;
     const want = '#rail-' + (i + 1);
@@ -688,7 +688,7 @@ function renderPickup() {
 }
 
 setStatus();
-route();
+if (window.supabase) { $('#app').innerHTML = '<div class="wrap" style="align-items:center;justify-content:center"><p class="p">매장 행거를 불러오는 중…</p></div>'; } else route();
 
 /* ================================================================
    BLE 인식 연결부 — 태그·모듈 코드에서 아래 함수만 부르면 화면이 바로 바뀝니다.
@@ -786,7 +786,7 @@ async function start() {
     SB.from('products').select('id,name,brand,price,color,material,category,image_url,sizes,hanger,sort,major,minor,status').eq('status', 'active').order('sort'),
     SB.from('settings').select('rssi_threshold,online_seconds').eq('id', 1).maybeSingle()
   ]);
-  if (error || !rows) { LIVE.error = 'load'; showToast('매장 데이터를 불러오지 못해 예시 화면을 보여드려요.'); return; }
+  if (error || !rows) { LIVE.error = 'load'; showToast('매장 데이터를 불러오지 못해 예시 화면을 보여드려요.'); route(); return; }
   if (st) SETTINGS = st;
   LIVE.ok = true;
   applyProducts(rows);
@@ -794,7 +794,7 @@ async function start() {
     const { data } = await SB.from('tag_presence').select('major,minor,rssi,last_seen,gateway');
     if (data && applyPresence(data) === true && location.hash.startsWith('#rail')) {}
   };
-  await tick(); refresh(); if (!/^#(fitting|buy-|pickup|lookbook)/.test(location.hash)) route();
+  await tick(); route();
   setInterval(tick, CONFIG.pollMs);
   setInterval(() => syncOrders(), 4000); syncOrders();
   setInterval(async () => { const { data } = await SB.from('products').select('id,name,brand,price,color,material,category,image_url,sizes,hanger,sort,major,minor,status').eq('status', 'active').order('sort'); if (data && JSON.stringify(data) !== JSON.stringify(start._last)) { start._last = data; applyProducts(data); await tick(); refresh(); } }, 30000);
@@ -808,7 +808,8 @@ function renderAdmin() {
     <div style="margin-top:28px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><a class="b-black" href="${CONFIG.staffDashboard}">직원용 대시보드 열기</a><a class="b-line" href="#rail-1">행거로 돌아가기</a></div>
   </div></div>`;
 }
-start();
+const startTimer = setTimeout(() => { if (!LIVE.ok) route(); }, 7000);
+start().catch(() => route()).finally(() => clearTimeout(startTimer));
 }
 </script>
 
