@@ -281,7 +281,8 @@ function sizeInfo(p) {
     const ord = k => { const i = sys.scale.indexOf(k); return i < 0 ? (parseFloat(k) || 999) : i; };
     const list = unit === 'free' ? ['FREE'] : keys.slice().sort((a, b) => ord(a) - ord(b));
     const avail = Object.entries(p.sizes).filter(([, q]) => Number(q) > 0).map(([k]) => String(k).trim().toUpperCase());
-    return { unit, label: sys.label, list, value: avail[0] || list[0], avail, keyOf: v => Object.keys(p.sizes).find(k => String(k).trim().toUpperCase() === v) };
+    const one = list.find(k => avail.includes(k)) || list[0];
+    return { unit, label: sys.label, list, value: one, avail: [one], keyOf: v => Object.keys(p.sizes).find(k => String(k).trim().toUpperCase() === v) };
   }
   const raw = typeof p.size === 'object' && p.size ? p.size.value : p.size;
   const value = String(raw || 'FREE').trim().toUpperCase().replace(/^프리$/, 'FREE');
