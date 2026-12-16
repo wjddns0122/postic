@@ -2,7 +2,7 @@
 @media (max-width:600px){
   body{overflow-x:clip;padding-bottom:calc(64px + env(safe-area-inset-bottom));position:relative}
   /* 위: 로고 + 상태, 아래: 탭 바 */
-  .nav{min-height:56px;padding:0 16px;flex-wrap:nowrap;gap:8px}
+  .nav{min-height:56px;padding:0 16px;display:flex;flex-wrap:nowrap;justify-content:space-between;gap:8px}
   .logo{font-size:20px}
   .navr{gap:6px}
   .pill{height:26px;padding:0 10px;font-size:11px}

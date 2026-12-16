@@ -14,6 +14,7 @@
 :root{color-scheme:light;--ink:#111;--mute:#555;--soft:#6b6b6b;--line:#ececec;--blue:#1098d1;--teal:#1088a1;--steel:linear-gradient(180deg,#fdfdfd 0%,#d6dadd 30%,#f2f4f5 48%,#b4babf 72%,#8e959b 100%)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
+html{scrollbar-gutter:stable} /* 긴 화면에서 스크롤바가 생겨도 메뉴가 옆으로 움직이지 않게 */
 body{margin:0;background:#fff;color:var(--ink);font:400 16px/1.55 'Egon Latin','Noto Sans KR',system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}button{font:inherit;color:inherit}
 button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
@@ -39,7 +40,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offse
 .dot{width:6px;height:6px;border-radius:50%;background:var(--blue);flex:none}
 .btn-scan[hidden]{display:none}
 .btn-scan{height:28px;padding:0 12px 0 10px;border:0;border-radius:14px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer}
-@media(max-width:860px){.nav{padding:12px 20px}.menu{gap:18px;order:3;width:100%;overflow-x:auto}}
+/* 메뉴를 항상 정가운데에: 오른쪽 '다시 스캔' 버튼이 레일 탭에서만 보여도 메뉴가 밀리지 않게 3칸 격자 */
+.nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.logo{justify-self:start}.navr{justify-self:end}
+@media(max-width:860px){.nav{padding:12px 20px;grid-template-columns:minmax(0,1fr) auto}.menu{gap:18px;grid-column:1/-1;grid-row:2;overflow-x:auto}}
 </style>
 <nav class="nav" aria-label="주요 메뉴">
   <a class="logo en" href="#rail-1">EGON HAUS</a>
