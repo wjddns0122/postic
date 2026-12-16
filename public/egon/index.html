@@ -20,7 +20,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offse
 .en{font-family:'Egon Latin','Noto Sans KR',sans-serif}
 .light{font-weight:300;font-size:11px;letter-spacing:1.4px;color:var(--soft);text-transform:uppercase}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(16,152,209,.5)}100%{box-shadow:0 0 0 7px rgba(16,152,209,0)}}
-@keyframes sweep{0%{left:0}100%{left:100%}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes railIn{from{opacity:0}to{opacity:1}}
 .pulse{animation:pulse 1.6s ease-out infinite}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -98,7 +99,8 @@ main{min-height:calc(100vh - 84px);display:flex;flex-direction:column}
 .mount{position:absolute;top:-16px;width:26px;height:44px;border-radius:4px;background:linear-gradient(90deg,#8e959b,#e9ecee 40%,#c3c8cc 70%,#9aa0a5);box-shadow:0 2px 6px rgba(0,0,0,.18);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:6px 0}
 .mount.l{left:-18px}.mount.r{right:-18px}
 .mount b{width:6px;height:6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#6f767c)}
-.sweep{position:absolute;top:0;width:2px;height:470px;background:var(--blue);box-shadow:0 0 22px 6px rgba(16,152,209,.3);z-index:3;animation:sweep 1.4s cubic-bezier(.45,0,.55,1) infinite alternate}
+.rail{transition:opacity .22s ease}.rail.reloading{opacity:0}.rail.reloaded{animation:railIn .38s ease}
+.btn-scan.busy svg{animation:spin .7s linear infinite}.btn-scan.busy{cursor:default}
 .empty{margin:120px 0 0;color:#9a9a9a;font-size:15px}
 .gs-row{display:flex;justify-content:space-evenly;align-items:flex-start;margin-top:-12px}
 .g{position:relative;display:flex;flex-direction:column;align-items:center;text-decoration:none;flex:0 1 230px}
@@ -334,8 +336,8 @@ window.addEventListener('hashchange', route);
 const go = h => { if (location.hash === h) route(); else location.hash = h; };
 
 function setStatus() {
-  $('#statusDot').style.background = S.scanning ? '#9a9a9a' : 'var(--blue)';
-  $('#statusText').textContent = S.scanning ? '스캔 중' : '실시간 인식 중';
+  $('#statusDot').style.background = (S.scanning || S.reloading) ? '#9a9a9a' : 'var(--blue)';
+  $('#statusText').textContent = (S.scanning || S.reloading) ? '스캔 중' : '실시간 인식 중';
 }
 
 /* ================= 01 RAIL ================= */
@@ -360,7 +362,6 @@ function hangerPanel(h) {
       <div class="ticks"></div><div class="ticks2"></div>
       <div class="bar"></div>
       <div class="mount l"><b></b><b></b></div><div class="mount r"><b></b><b></b></div>
-      ${S.scanning ? '<div class="sweep"></div>' : ''}
       <div class="gs-row">${items.length ? items.map(garment).join('') : '<p class="empty">이 행거에는 지금 걸린 옷이 없어요</p>'}</div>
     </div>
     <div class="pdet en light"><b>${on}/${items.length}</b> DETECTED</div>
@@ -412,11 +413,27 @@ function renderRail(idx) {
   rail.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') $('#prev').click(); if (e.key === 'ArrowRight') $('#next').click(); });
   window.onresize = () => center(cur, false);
 }
-$('#scanBtn').onclick = () => {
-  if (S.scanning) return;
-  const keep = (location.hash.match(/^#rail-(\d)$/) || [, '1'])[1];
-  S.scanning = true; setStatus(); renderRail(+keep - 1);
-  timers.push(setTimeout(() => { S.scanning = false; setStatus(); const k = (location.hash.match(/^#rail-(\d)$/) || [, keep])[1]; if (location.hash.startsWith('#rail')) renderRail(+k - 1); }, 2600));
+let scanTimer = null;
+$('#scanBtn').onclick = async () => {
+  if (S.reloading) return;               // 한 번 누르면 한 번만 스캔
+  const btn = $('#scanBtn'), r = $('#rail'), t0 = Date.now();
+  S.reloading = true; setStatus(); btn.classList.add('busy');
+  if (r) r.classList.add('reloading');
+  try {
+    if (typeof SB !== 'undefined' && SB) {
+      const { data } = await SB.from('tag_presence').select('major,minor,rssi,last_seen,gateway');
+      if (data) applyPresence(data);
+    }
+  } catch (e) {}
+  clearTimeout(scanTimer);
+  scanTimer = setTimeout(() => {
+    S.reloading = false; setStatus(); btn.classList.remove('busy');
+    const h = location.hash;
+    if (h === '' || h === '#' || /^#rail-\d$/.test(h)) {
+      renderRail(+(h.match(/\d/) || [1])[0] - 1);
+      const nr = $('#rail'); if (nr) nr.classList.add('reloaded');
+    }
+  }, Math.max(0, 650 - (Date.now() - t0)));
 };
 
 /* ================= 02 PRODUCT ================= */
@@ -705,7 +722,7 @@ const listeners = [];
 const refresh = () => {
   listeners.forEach(fn => { try { fn(PRODUCTS.map(p => ({ id: p.id, on: p.on }))); } catch (e) {} });
   const h = location.hash;
-  if (/^#rail-\d$/.test(h) || h === '' || h === '#') {
+  if (!S.reloading && (/^#rail-\d$/.test(h) || h === '' || h === '#')) {
     const rail = $('#rail'), keep = rail ? rail.scrollLeft : 0;
     renderRail(+(h.match(/\d/) || [1])[0] - 1);
     const r2 = $('#rail'); if (r2) requestAnimationFrame(() => { r2.scrollLeft = keep; });
