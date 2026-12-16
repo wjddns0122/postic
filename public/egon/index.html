@@ -99,6 +99,7 @@ main{min-height:calc(100vh - 84px);display:flex;flex-direction:column}
 .mount.l{left:-18px}.mount.r{right:-18px}
 .mount b{width:6px;height:6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#6f767c)}
 .sweep{position:absolute;top:0;width:2px;height:470px;background:var(--blue);box-shadow:0 0 22px 6px rgba(16,152,209,.3);z-index:3;animation:sweep 1.4s cubic-bezier(.45,0,.55,1) infinite alternate}
+.empty{margin:120px 0 0;color:#9a9a9a;font-size:15px}
 .gs-row{display:flex;justify-content:space-evenly;align-items:flex-start;margin-top:-12px}
 .g{position:relative;display:flex;flex-direction:column;align-items:center;text-decoration:none;flex:0 1 230px}
 .g img{display:block;max-width:100%;max-height:370px;width:auto;height:auto;transition:filter .6s,opacity .6s,transform .4s}
@@ -360,7 +361,7 @@ function hangerPanel(h) {
       <div class="bar"></div>
       <div class="mount l"><b></b><b></b></div><div class="mount r"><b></b><b></b></div>
       ${S.scanning ? '<div class="sweep"></div>' : ''}
-      <div class="gs-row">${items.map(garment).join('')}</div>
+      <div class="gs-row">${items.length ? items.map(garment).join('') : '<p class="empty">이 행거에는 지금 걸린 옷이 없어요</p>'}</div>
     </div>
     <div class="pdet en light"><b>${on}/${items.length}</b> DETECTED</div>
   </section>`;
@@ -747,7 +748,7 @@ function applyProducts(rows) {
   const list = rows.map(fromRow).sort((a, b) => String(a.hanger).localeCompare(String(b.hanger)) || a.order - b.order);
   list.forEach(p => { if (prev[p.id]) { p.on = prev[p.id].on; p.gate = prev[p.id].gate; } });
   PRODUCTS.length = 0; PRODUCTS.push(...list);
-  const ids = [...new Set(list.map(p => p.hanger))].sort();
+  const ids = [...new Set([...Object.keys(HANGER_META), ...list.map(p => p.hanger)])].sort();
   HANGERS.length = 0; ids.forEach(id => HANGERS.push({ id, gate: HANGER_META[id] || '—', items: list.filter(p => p.hanger === id).map(p => p.id) }));
   if (!HANGERS.length) HANGERS.push({ id: 'HG-01', gate: '—', items: [] });
 }
