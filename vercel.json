@@ -4,6 +4,13 @@
       "source": "/oauth/google/callback",
       "destination": "https://hnnsiqgiibqgiyskdxyj.supabase.co/functions/v1/google-sheets/callback"
     },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/",
+      "destination": "/egon/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }

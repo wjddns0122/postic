@@ -29,11 +29,13 @@ for (const file of ['index.html', ...files('src')]) {
 }
 
 const rewrites = JSON.parse(readFileSync('vercel.json', 'utf8')).rewrites ?? []
-const [first, second] = rewrites
+const [first, second, last] = [rewrites[0], rewrites[1], rewrites[rewrites.length - 1]]
 if (first?.source !== CALLBACK.source || first?.destination !== CALLBACK.destination)
   problems.push('vercel.json: first rewrite must send /oauth/google/callback to the google-sheets function')
-if (second?.source !== '/(.*)' || second?.destination !== '/index.html')
-  problems.push('vercel.json: second rewrite must be the SPA catch-all /(.*) -> /index.html')
+if (second?.source !== '/' || second?.destination !== '/egon/index.html')
+  problems.push('vercel.json: second rewrite must serve the EGON HAUS customer page at /')
+if (last?.source !== '/(.*)' || last?.destination !== '/index.html')
+  problems.push('vercel.json: last rewrite must be the SPA catch-all /(.*) -> /index.html')
 
 if (!/path="\/privacy"/.test(readFileSync(join('src', 'main.tsx'), 'utf8'))) problems.push('src/main.tsx: no /privacy route')
 

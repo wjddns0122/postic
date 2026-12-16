@@ -81,7 +81,9 @@ components:
 
 **Source of truth:** the Figma pages `Customer · Break-silence` and `Admin · Break-silence` (file `VyjEpgvKSKm9Z1jQ5anMoc`). Tokens live in `src/index.css` (`@theme`), shared parts in `src/ui.tsx`, navigation in `src/components/SiteNav.tsx`, Figma assets in `src/assets/bs/`.
 **Product context:** BLE tags sewn into clothes, an in-store gateway, a server, and a mobile web app. Customers see what hangs in front of them and request a fitting, pay (demo payment) and pick up. Staff watch tag health and process orders on a laptop or tablet.
-**Surfaces:** customer app (`/`, `/hanger/:id`, `/p/:id`, `/order/:id`, `/fitting`, `/pickup`), staff dashboard (`/admin`), staff ERP (`/erp`). The ERP has no Figma mockups; it follows the same rules by extension.
+**Surfaces:** staff dashboard (`/admin`), staff ERP (`/erp`), privacy page (`/privacy`). The ERP has no Figma mockups; it follows the same rules by extension.
+
+> **Customer front = EGON HAUS (since 2026-12-16, user decision).** The customer screens at `/` are the EGON HAUS page in `public/egon/` (hash routes `#rail-N`, `#product-<id>`, `#lookbook`, `#fitting`, `#buy-<id>`, `#pickup`) and do **not** follow the Break-silence rules below: Egon Wide Latin + Noto Sans KR, blue live accent, steel rail, rounded pills. Phones (≤600px) use `public/egon/mobile.css`: compact top bar, five-tab bottom bar, one hanger per screen. Source of truth: Figma file `ZQXtrqN5FCYMf99NlQMWko` (EGONHAUS 손님 화면, desktop and phone frames). Old customer paths (`/hanger/:id`, `/p/:id`, `/order/:id`, `/fitting`, `/pickup`) forward to the matching hash route (`src/egonRedirect.tsx`). The rest of this document still governs `/admin`, `/erp` and `/privacy`.
 **Key characteristics:**
 - White ground, `ink` text, 1px `ink` borders on every box and every table rule.
 - Square corners. No shadows, no gradients, no blue.

@@ -8,9 +8,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-@font-face{font-family:'Egon Latin';src:url(fonts/EgonWideLatin-Light.otf) format('opentype');font-weight:300;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+20A9,U+2190-21FF}
-@font-face{font-family:'Egon Latin';src:url(fonts/EgonWideLatin-Regular.otf) format('opentype');font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+20A9,U+2190-21FF}
-@font-face{font-family:'Egon Latin';src:url(fonts/EgonWideLatin-Bold.otf) format('opentype');font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+20A9,U+2190-21FF}
+@font-face{font-family:'Egon Latin';src:url(/egon/fonts/EgonWideLatin-Light.otf) format('opentype');font-weight:300;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+20A9,U+2190-21FF}
+@font-face{font-family:'Egon Latin';src:url(/egon/fonts/EgonWideLatin-Regular.otf) format('opentype');font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+20A9,U+2190-21FF}
+@font-face{font-family:'Egon Latin';src:url(/egon/fonts/EgonWideLatin-Bold.otf) format('opentype');font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+20A9,U+2190-21FF}
 :root{color-scheme:light;--ink:#111;--mute:#555;--soft:#6b6b6b;--line:#ececec;--blue:#1098d1;--teal:#1088a1;--steel:linear-gradient(180deg,#fdfdfd 0%,#d6dadd 30%,#f2f4f5 48%,#b4babf 72%,#8e959b 100%)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -211,8 +211,8 @@ main{min-height:calc(100vh - 84px);display:flex;flex-direction:column}
 const CONFIG = {
   supabaseUrl: 'https://hnnsiqgiibqgiyskdxyj.supabase.co',
   supabaseKey: 'sb_publishable_ylnOekVqABfCQRtqlPL-lg_tOPEOHLF',
-  assetBase: 'https://postic-three.vercel.app',   // DB의 image_url이 /products/... 처럼 상대 주소일 때 붙일 주소
-  staffDashboard: 'https://postic-three.vercel.app/admin',
+  assetBase: '',   // DB의 image_url(/products/...)은 이 사이트(egonhaus.kr)에서 바로 읽는다
+  staffDashboard: '/erp',
   pollMs: 2000
 };
 /* 배경을 지운 행거용 사진 (있으면 DB 사진 대신 사용). 새 옷도 images 폴더에 '태그ID.webp'로 넣고 여기에 한 줄 추가하면 됩니다. */
@@ -222,7 +222,7 @@ const LIVE = { ok: false, error: '' };
 let SB = null;
 const DEVICE = (() => { try { let d = localStorage.getItem('egon-device'); if (!d) { d = 'web-' + Math.random().toString(36).slice(2, 14); localStorage.setItem('egon-device', d); } return d; } catch (e) { return 'web-' + Math.random().toString(36).slice(2, 14); } })();
 
-const STORE = { name: 'EGON HAUS', branch: 'Hongdae 3F', zone: 'Display zone A-01', fittingRoom: 'FR-03', pickupFloor: '1F' };
+const STORE = { name: 'EGON HAUS', branch: 'Nowon', zone: 'Display zone A-01', fittingRoom: 'FR-03', pickupFloor: '1F' };
 const PRODUCTS = [
   { id: 'A7-32F1', name: '3버튼 테일러드 자켓', price: 129000, color: '블랙', colorHex: '#1a1a1a', brand: 'COMME ÇA DU MODE MEN', material: '—', gate: 'G1-6F84', img: 'p_jacket.webp', hook: true, on: true, size: 'M' },
   { id: 'B2-19C7', name: '셀비지 코듀로이 초어 자켓', price: 89000, color: '카멜', colorHex: '#b08a5a', brand: '', material: '—', gate: 'G1-6F84', img: 'p_cord.webp', hook: true, on: true, size: '100' },
@@ -258,7 +258,9 @@ const LOOKBOOK = [ { img: 'hero.webp', alt: '행거에 걸린 코트와 니트�
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const won = n => n.toLocaleString('ko-KR') + '원';
-const IMG = f => { f = String(f || ''); if (/^https:\/\//.test(f)) return f; if (f.startsWith('/')) return CONFIG.assetBase + f; return 'images/' + f.replace(/[^\w.-]/g, ''); };
+/* 사진이 아직 없는 옷: 옷걸이 실루엣 + '사진 준비 중' (깨진 이미지 대신) */
+const NO_PHOTO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="240" viewBox="0 0 200 240"><rect x="10" y="8" width="180" height="224" rx="6" fill="#f1f2f3"/><text x="100" y="126" font-family="sans-serif" font-size="14" fill="#9aa0a5" text-anchor="middle">사진 준비 중</text></svg>');
+const IMG = f => { f = String(f || ''); if (!f) return NO_PHOTO; if (/^https:\/\//.test(f)) return f; if (f.startsWith('/')) return CONFIG.assetBase + f; return '/egon/images/' + f.replace(/[^\w.-]/g, ''); };
 const byId = id => PRODUCTS.find(p => p.id === id);
 const hangerOf = id => HANGERS.find(h => h.items.includes(id)) || HANGERS[0];
 const BOTTOM_WORDS = /팬츠|바지|슬랙스|진|데님|스커트|쇼츠|반바지|pants|jeans|skirt|shorts|trouser/i;
@@ -317,7 +319,7 @@ const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 /* ---------- 라우팅: #rail-1 · #product-a7-32f1 · #lookbook · #fitting · #buy-a7-32f1 · #pickup ---------- */
 function route() {
   clearTimers(); window.onresize = null;
-  const h = (location.hash || '#rail-1').slice(1);
+  const h = (location.hash || '#rail-1').slice(1).toLowerCase(); // 예전 QR의 대문자 상품코드도 받는다
   let m, view = 'rail';
   if ((m = h.match(/^rail-(\d)$/))) { view = 'rail'; renderRail(+m[1] - 1); }
   else if (h === 'product') { view = 'product'; location.replace('#product-' + slug(S.lastProduct)); return; }
@@ -831,5 +833,6 @@ start().catch(() => route()).finally(() => clearTimeout(startTimer));
 }
 </script>
 
+<link rel="stylesheet" href="/egon/mobile.css">
 </body>
 </html>

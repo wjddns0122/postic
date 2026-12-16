@@ -1,0 +1,98 @@
+/* EGON HAUS 폰 레이아웃 (600px 이하). 데스크톱은 그대로 */
+@media (max-width:600px){
+  body{overflow-x:clip;padding-bottom:calc(64px + env(safe-area-inset-bottom));position:relative}
+  /* 위: 로고 + 상태, 아래: 탭 바 */
+  .nav{min-height:56px;padding:0 16px;flex-wrap:nowrap;gap:8px}
+  .logo{font-size:20px}
+  .navr{gap:6px}
+  .pill{height:26px;padding:0 10px;font-size:11px}
+  .btn-scan{width:30px;height:30px;padding:0;justify-content:center;font-size:0;gap:0;border-radius:50%}
+  .btn-scan svg{width:14px;height:14px}
+  .menu{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;width:auto;order:0;
+    background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--line);
+    padding:0 0 env(safe-area-inset-bottom);overflow:visible;font-size:10.5px;letter-spacing:.3px}
+  .menu li{display:flex}
+  .menu a{flex:1;display:flex;align-items:center;justify-content:center;height:60px;padding:0;border-bottom:0;border-top:2px solid transparent;margin-top:-1px}
+  .menu a[aria-current=page]{border-top-color:var(--ink)}
+  main{min-height:calc(100vh - 56px - 64px)}
+
+  /* 공통: 한 줄로 쌓기 */
+  .wrap{padding:16px 16px 32px;gap:20px}
+  .wrap>*{flex-basis:100% !important;max-width:100% !important}
+  [style*="flex:1 1 560px"],[style*="flex:1 1 480px"]{flex-basis:100% !important;max-width:100% !important}
+  .h1{font-size:24px;line-height:1.35}
+  h1,h2,h3,.h1,.rh1,.p{word-break:keep-all}
+  [style*="font-size:30px;line-height:42px"]{font-size:24px !important;line-height:32px !important}
+  .p{font-size:14px;line-height:22px}
+  .big{font-size:56px;line-height:60px}
+  [style*="font-size:56px"]{font-size:34px !important;line-height:42px !important}
+  [style*="font-size:28px;line-height:40px"]{font-size:22px !important;line-height:30px !important}
+  [style*="font-size:19px;line-height:30px"]{font-size:15px !important;line-height:24px !important}
+  [style*="width:210px;height:210px"]{width:150px !important;height:150px !important}
+  [style*="margin-top:72px"]{margin-top:36px !important}
+  [style*="gap:72px"]{gap:28px !important}
+  [style*="padding:28px 56px 0"]{padding:16px 16px 0 !important}
+  .b-black,.b-line,.b-soft{height:52px;padding:0 16px;flex:1 1 0;font-size:14px}
+  [style*="height:58px;font-size:17px"]{height:52px !important;font-size:15px !important;flex:1 1 100%}
+
+  /* 레일: 행거 하나 = 화면 하나, 옷 3벌이 겹치지 않게 */
+  .rhead{padding:16px 16px 0;gap:14px;align-items:flex-start}
+  .rhead>*{width:100%}
+  .rh1{font-size:24px;line-height:30px}
+  .rhead .p{font-size:13px;line-height:20px;margin-top:6px}
+  .rctl{justify-content:flex-start;gap:10px}
+  .rctl>:first-child,.rctl>:first-child *{margin-right:auto;text-align:left !important}
+  .rctl>:first-child *{margin-right:0}
+  .rid{font-size:24px;line-height:30px}.rid span{font-size:16px}
+  .arr{width:40px;height:40px}
+  .rail{gap:24px;padding:28px 16px 0;margin-top:4px}
+  .railbox{margin-top:24px}
+  .panel{flex-basis:calc(100vw - 32px)}
+  .tail{flex-basis:0}
+  .gs-row{overflow:visible;justify-content:space-around;gap:6px;padding-bottom:0}
+  .g{flex:1 1 0;max-width:33%}
+  .g img{max-width:100%;max-height:200px}
+  .slot{font-size:9px;top:-24px}
+  .gn{font-size:12px;line-height:17px;margin-top:10px;word-break:keep-all}
+  .gp{font-size:11px}
+  .gs{font-size:10.5px;gap:4px}
+  .pdet{padding:10px 0 12px}
+  .rfoot{padding:12px 16px;min-height:0;font-size:11px;gap:8px}
+
+  /* 상품 */
+  .stage{height:400px}
+  .stage img#pimg{max-width:70vw;max-height:310px}
+  .lens{display:none}
+  .stage{cursor:default}
+  .chip{left:12px;bottom:12px;font-size:11px;height:30px}
+  .tag{left:12px;top:12px}
+  .sizes{grid-template-columns:repeat(4,minmax(0,1fr)) !important}
+  .sz{height:48px;font-size:14px}
+  .row{font-size:13px;min-height:44px}
+  .row dd{text-align:right;max-width:62%}
+
+  /* 피팅 대기열 */
+  .queue{margin-top:24px;justify-content:center}
+  .queue li{width:72px;font-size:11px;gap:8px}
+  .queue .ql{flex:0 0 18px;margin-bottom:26px}
+  .qn{width:38px;height:38px;font-size:13px}
+  .steps{margin-top:28px}
+  .steps li{font-size:12px}
+
+  /* 결제 */
+  .pay{min-height:54px;font-size:14px}
+
+  /* 픽업 지도 */
+  .map{height:340px}
+  .mw{left:16px;right:16px;top:24px;bottom:56px}
+  .mb{bottom:56px;width:calc(50% - 56px)}.mb.l{left:16px}.mb.r{right:16px}
+  .men{bottom:18px}
+  .desk{left:28px;bottom:78px;width:104px;height:44px;font-size:11px}
+  .pin{left:62px;bottom:132px;width:30px;height:30px}
+  [style*="position:absolute;left:72px;top:72px"]{left:28px !important;top:40px !important}
+
+  /* 룩북 */
+  .fig figcaption{left:16px;bottom:16px}
+  .srow{min-height:76px;gap:12px}
+  .sthumb{flex-basis:64px;height:56px}
+}
