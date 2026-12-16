@@ -171,6 +171,7 @@ const ERRORS: Record<string, string> = {
   last_owner: '마지막 owner는 내리거나 끌 수 없어요.',
   tag_in_use: '다른 상품이 쓰고 있는 태그예요.',
   invalid_product: '판매 중이 아닌 상품이에요.',
+  sheet_managed: '구글시트에서 관리 중이에요. 시트에서 고쳐 주세요.',
 }
 
 export const errorMessage = (code: string) => ERRORS[code] ?? '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
@@ -275,4 +276,9 @@ export function googleReturnMessage(q: URLSearchParams): { tone: 'ok' | 'bad'; t
     return { tone: 'bad', text: GOOGLE_RETURN[q.get('reason') ?? ''] ?? '구글 연결 중 문제가 생겼어요. 잠시 뒤 다시 해 주세요.' }
   }
   return null
+}
+
+/** 구글시트가 정상 연결돼 있으면 상품·재고는 시트에서만 고친다 (ERP 수정 잠금) */
+export function sheetLocked(s: GoogleSheetStatus | null): boolean {
+  return s !== null && s.connected && s.status === 'ok'
 }
