@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EGON HAUS</title>
+<meta name="claude:search" content="EGON HAUS 빈티지 의류 매장의 실시간 재고 웹사이트. 매장 행거에 걸린 옷이 실시간으로 인식되어 컬러로 보이고, 옷을 눌러 상품 상세와 사이즈를 확인한 뒤 피팅룸 요청, 구매, 픽업까지 이어서 할 수 있다. 흰 바탕에 검정 타이포, 스테인리스 행거와 파란 포인트 컬러로 된 리테일 테크 사이트.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'Egon Latin';src:url(fonts/EgonWideLatin-Light.otf) format('opentype');font-weight:300;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+20A9,U+2190-21FF}
+@font-face{font-family:'Egon Latin';src:url(fonts/EgonWideLatin-Regular.otf) format('opentype');font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+20A9,U+2190-21FF}
+@font-face{font-family:'Egon Latin';src:url(fonts/EgonWideLatin-Bold.otf) format('opentype');font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+00A0-024F,U+2000-206F,U+20A9,U+2190-21FF}
+:root{color-scheme:light;--ink:#111;--mute:#555;--soft:#6b6b6b;--line:#ececec;--blue:#1098d1;--teal:#1088a1;--steel:linear-gradient(180deg,#fdfdfd 0%,#d6dadd 30%,#f2f4f5 48%,#b4babf 72%,#8e959b 100%)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#fff;color:var(--ink);font:400 16px/1.55 'Egon Latin','Noto Sans KR',system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}button{font:inherit;color:inherit}
+button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.en{font-family:'Egon Latin','Noto Sans KR',sans-serif}
+.light{font-weight:300;font-size:11px;letter-spacing:1.4px;color:var(--soft);text-transform:uppercase}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(16,152,209,.5)}100%{box-shadow:0 0 0 7px rgba(16,152,209,0)}}
+@keyframes sweep{0%{left:0}100%{left:100%}}
+.pulse{animation:pulse 1.6s ease-out infinite}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.nav{min-height:84px;padding:0 56px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:20}
+.logo{font-weight:700;font-size:22px;letter-spacing:.5px;text-decoration:none}
+.menu{list-style:none;margin:0;padding:0;display:flex;gap:32px;font-weight:700;font-size:13px;letter-spacing:.4px;text-transform:uppercase}
+.menu a{text-decoration:none;color:#8a8a8a;padding:12px 0 6px;border-bottom:2px solid transparent}
+.menu a[aria-current=page]{color:var(--ink);border-bottom-color:var(--ink)}
+.navr{display:flex;align-items:center;gap:10px}
+.pill{height:40px;padding:0 16px;border-radius:20px;background:#f4f5f6;display:flex;align-items:center;gap:8px;font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--blue);flex:none}
+.btn-scan[hidden]{display:none}
+.btn-scan{height:40px;padding:0 18px 0 14px;border:0;border-radius:20px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+@media(max-width:860px){.nav{padding:12px 20px}.menu{gap:18px;order:3;width:100%;overflow-x:auto}}
+</style>
+<nav class="nav" aria-label="주요 메뉴">
+  <a class="logo en" href="#rail-1">EGON HAUS</a>
+  <ul class="menu en">
+    <li><a href="#rail-1" data-nav="rail">Rail</a></li>
+    <li><a href="#product" data-nav="product">Product</a></li>
+    <li><a href="#lookbook" data-nav="lookbook">Lookbook</a></li>
+    <li><a href="#fitting" data-nav="fitting">Fitting</a></li>
+    <li><a href="#pickup" data-nav="pickup">Pickup</a></li>
+  </ul>
+  <div class="navr">
+    <div class="pill" role="status"><span class="dot pulse" id="statusDot"></span><span id="statusText">실시간 인식 중</span></div>
+    <button class="btn-scan" id="scanBtn" type="button" hidden>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>다시 스캔
+    </button>
+  </div>
+</nav>
+
+<style>
+main{min-height:calc(100vh - 84px);display:flex;flex-direction:column}
+.wrap{padding:40px 56px 48px;display:flex;flex-wrap:wrap;gap:64px;flex:1}
+.back{align-self:flex-start;min-height:44px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--mute);font-size:13px}
+.h1{margin:0;font-size:36px;line-height:1.3;font-weight:700;letter-spacing:-.6px}
+.p{margin:10px 0 0;font-size:15px;line-height:24px;color:var(--mute)}
+.rows{margin:0;border-top:1px solid var(--ink)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:48px;border-bottom:1px solid var(--line);font-size:14px}
+.row dt{color:var(--mute)}.row dd{margin:0;font-weight:500}
+.b-black,.b-line,.b-soft{height:56px;padding:0 26px;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font-size:15px;border:0;cursor:pointer}
+.b-black{background:var(--ink);color:#fff}.b-line{border:1px solid var(--ink);background:#fff}.b-soft{background:#f2f2f2}
+.b-text{border:0;background:none;color:var(--soft);text-decoration:underline;cursor:pointer;font-size:15px;min-height:44px}
+.big{font-weight:700;font-size:124px;line-height:128px;letter-spacing:-1px}
+.thumb{flex:0 0 64px;height:72px;background:#f4f4f2;display:flex;align-items:center;justify-content:center}
+.thumb img{max-width:44px;max-height:60px}
+@media(max-width:860px){.wrap{padding:24px 20px 40px;gap:36px}.big{font-size:88px;line-height:92px}}
+</style>
+<main id="app" tabindex="-1"></main>
+
+<style>
+/* rail */
+.rhead{padding:36px 56px 0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:24px}
+.rh1{margin:6px 0 0;font-size:46px;line-height:54px;font-weight:700;text-transform:uppercase}
+.rctl{display:flex;align-items:center;gap:20px}
+.rid{font-weight:700;font-size:34px;line-height:44px}.rid span{color:#b5b5b5;font-weight:400;font-size:22px}
+.rsub{font-size:13px;color:var(--mute)}.rsub b{color:var(--ink)}
+.arr{width:48px;height:48px;border-radius:50%;border:1px solid #d6d6d6;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.arr.on{background:#111;border-color:#111;color:#fff}.arr.dim{color:#b5b5b5;cursor:default}
+.rail{flex:1;position:relative;margin-top:28px;display:flex;gap:96px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:34px 56px 0;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.panel{flex:0 0 min(960px,72vw);scroll-snap-align:center;display:flex;flex-direction:column}
+.tail{flex:0 0 calc(50% - min(480px,36vw) - 96px)}
+.ptop{height:20px}
+.railbox{position:relative;margin-top:14px}
+.bar{position:relative;height:12px;border-radius:6px;background:var(--steel);box-shadow:0 3px 8px rgba(0,0,0,.14),inset 0 0 0 1px rgba(0,0,0,.1)}
+.stage .bar{position:absolute;left:0;right:0;border-radius:0}
+.ticks{position:absolute;left:0;right:0;top:22px;height:9px;background:repeating-linear-gradient(90deg,#cfd3d6 0 1px,transparent 1px 12px)}
+.ticks2{position:absolute;left:0;right:0;top:22px;height:15px;background:repeating-linear-gradient(90deg,#9aa0a5 0 1px,transparent 1px 120px)}
+.mount{position:absolute;top:-16px;width:26px;height:44px;border-radius:4px;background:linear-gradient(90deg,#8e959b,#e9ecee 40%,#c3c8cc 70%,#9aa0a5);box-shadow:0 2px 6px rgba(0,0,0,.18);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:6px 0}
+.mount.l{left:-18px}.mount.r{right:-18px}
+.mount b{width:6px;height:6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#6f767c)}
+.sweep{position:absolute;top:0;width:2px;height:470px;background:var(--blue);box-shadow:0 0 22px 6px rgba(16,152,209,.3);z-index:3;animation:sweep 1.4s cubic-bezier(.45,0,.55,1) infinite alternate}
+.gs-row{display:flex;justify-content:space-evenly;align-items:flex-start;margin-top:-12px}
+.g{position:relative;display:flex;flex-direction:column;align-items:center;text-decoration:none;flex:0 1 230px}
+.g img{display:block;max-width:100%;max-height:370px;width:auto;height:auto;transition:filter .6s,opacity .6s,transform .4s}
+.g img.off{filter:grayscale(1);opacity:.38}
+.g:hover img{transform:translateY(-4px)}
+.slot{position:absolute;top:-30px;left:50%;transform:translateX(-50%);font-weight:300;font-size:10px;letter-spacing:.6px;color:#8a8a8a;white-space:nowrap}
+.carrier{position:relative;z-index:1;width:22px;height:16px;margin-top:-2px;border-radius:3px;border:1px solid #8e959b;background:linear-gradient(180deg,#f4f5f6,#c3c8cc 55%,#9aa0a5);display:flex;align-items:center;justify-content:center}
+.carrier i{width:6px;height:6px;border-radius:50%}
+.rod{margin-top:-4px}
+.gn{margin-top:16px;font-size:14px;font-weight:500;text-align:center}
+.gp{margin-top:2px;font-size:13px;color:var(--soft)}
+.gs{margin-top:6px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500}
+.gs i{width:6px;height:6px;border-radius:50%}
+.pdet{margin-top:auto;padding:14px 0 18px;text-align:right;font-size:11px}.pdet b{color:#111}
+.rfoot{min-height:88px;padding:0 56px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--line)}
+.dots{display:flex;gap:6px}.dots i{height:4px;border-radius:2px;transition:width .25s}
+@media(max-width:860px){.rhead{padding:20px 20px 0}.rh1{font-size:30px;line-height:36px}.rail{gap:40px;padding:34px 20px 0}.panel{flex-basis:86vw}.tail{flex-basis:calc(7vw - 40px)}.g img{max-width:42vw;max-height:300px}.gs-row{overflow-x:auto;justify-content:flex-start;gap:16px;padding-bottom:8px}.rfoot{padding:16px 20px}}
+/* product */
+.stage{position:relative;height:640px;background:#fff;border:1px solid var(--line);overflow:hidden;display:flex;justify-content:center;align-items:flex-start;cursor:none;touch-action:pan-y}
+.stage img#pimg{position:relative;display:block;max-width:330px;max-height:500px;width:auto;height:auto}
+.big-c{position:absolute;left:50%;top:52px;width:24px;margin-left:-12px;z-index:2}
+.rod2{position:absolute;left:50%;top:66px;margin-left:-15px;z-index:1}
+.lens{position:absolute;width:168px;height:168px;border:2px solid #111;background-color:#fff;background-repeat:no-repeat;box-shadow:0 10px 28px rgba(0,0,0,.22);pointer-events:none;z-index:5}
+.tag{position:absolute;left:24px;top:20px}
+.chip{position:absolute;left:24px;bottom:24px;height:34px;padding:0 14px;border-radius:17px;background:#111;color:#fff;display:flex;align-items:center;gap:8px;font-size:12px}
+.chip i{width:7px;height:7px;border-radius:50%}
+.sizes{margin-top:12px;display:grid;gap:8px}
+.sz{height:64px;border:1px solid var(--line);color:#b5b5b5;display:flex;align-items:center;justify-content:center;font-size:16px}
+.sz.on{background:#111;border:2px solid #111;color:#fff;font-weight:700}
+@media(max-width:860px){.stage{height:520px}}
+/* lookbook */
+.fig{margin:0;position:relative;overflow:hidden;background:#ece8e2}
+.fig img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.fig figcaption{position:absolute;left:28px;bottom:24px;display:flex;flex-direction:column;gap:2px}
+.srow{width:100%;display:flex;align-items:center;gap:18px;min-height:92px;border:0;border-bottom:1px solid var(--line);background:none;padding:0;text-align:left;text-decoration:none;cursor:pointer}
+.sthumb{flex:0 0 76px;height:64px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.sthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sbody{flex:1;display:flex;flex-direction:column;gap:2px}.sbody b{font-size:15px;font-weight:700}.sbody span{font-size:13px;color:var(--mute)}
+.schev{font-size:22px}
+/* fitting */
+.queue{list-style:none;margin:40px 0 0;padding:0;display:flex;align-items:center}
+.queue li{display:flex;flex-direction:column;align-items:center;gap:10px;width:110px;font-size:13px;color:var(--mute)}
+.queue li b{color:var(--ink)}
+.queue .ql{flex:0 0 72px;width:auto;height:2px;background:#111;margin-bottom:28px}
+.qn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.steps{list-style:none;margin:44px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.steps li{display:grid;grid-template-columns:12px 1fr;grid-template-rows:12px auto;row-gap:12px;align-items:center;font-size:14px}
+.sd{width:12px;height:12px;border-radius:50%}.sl{height:2px;background:#e2e2e2}
+.steps li>b,.steps li>span:last-child{grid-column:1/3}
+/* buy */
+.pay{width:100%;min-height:60px;display:flex;align-items:center;gap:14px;border:0;border-bottom:1px solid var(--line);background:none;padding:0;text-align:left;font-size:15px;cursor:pointer}
+.radio{width:20px;height:20px;border-radius:50%;border:1px solid #b5b5b5;display:flex;align-items:center;justify-content:center}
+.pay[aria-checked=true] .radio{border:2px solid #111}
+.radio i{width:10px;height:10px;border-radius:50%}
+/* admin */
+.adm{padding:40px 56px 64px;max-width:1240px;width:100%;margin:0 auto}
+.adm-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:28px}
+.adm-sec{margin-top:28px;border-top:1px solid var(--ink)}
+.adm-sec h2{font-size:15px;margin:14px 0 6px}.adm-sec h2 span{font-weight:400;color:var(--soft);margin-left:6px}
+.adm-row{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.adm-main{flex:1;display:flex;align-items:center;gap:16px;min-height:88px;border:0;background:none;text-align:left;cursor:pointer;padding:8px 0}
+.adm-t{display:flex;flex-direction:column;gap:2px}.adm-t b{font-size:15px}.adm-t span{font-size:13px;color:var(--mute)}
+.adm-mv{display:flex;gap:6px}.adm-mv button{width:44px;height:44px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:16px}.adm-mv button:disabled{opacity:.3;cursor:default}
+.ed{display:flex;flex-wrap:wrap;gap:48px;margin-top:28px}
+.ed-photo{flex:1 1 320px;display:flex;flex-direction:column;gap:12px}
+.ed-prev{height:420px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--soft);background:#fff}
+.ed-prev img{max-width:80%;max-height:90%}
+.ed-f{flex:1 1 420px;display:flex;flex-direction:column;gap:14px}
+.ed-f label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute)}
+.ed-f input:not([type=checkbox]):not([type=color]),.ed-f select{height:48px;border:1px solid #d6d6d6;padding:0 14px;font:16px 'Egon Latin','Noto Sans KR',sans-serif;color:var(--ink);background:#fff}
+.ed-f input[readonly]{background:#f6f6f6}
+.ed-f input[type=color]{height:48px;width:100%;border:1px solid #d6d6d6;padding:4px;background:#fff}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.auto{min-height:48px;display:flex;align-items:center;font-size:13px;color:var(--ink)}
+.chk{flex-direction:row!important;align-items:center;gap:10px!important;font-size:14px!important;color:var(--ink)!important;min-height:44px}
+.chk input{width:18px;height:18px}
+.hint{margin:0;font-size:12px;color:var(--soft);line-height:19px}
+.ed-b{display:flex;gap:12px;align-items:center;margin-top:8px}
+@media(max-width:860px){.adm{padding:24px 20px 48px}}
+/* pickup map */
+.map{position:relative;height:560px;background:#f6f6f4}
+.mw{position:absolute;left:48px;right:48px;top:48px;bottom:72px;border:3px solid #1a1a1a;border-bottom:0}
+.mb{position:absolute;bottom:72px;width:calc(50% - 108px);height:3px;background:#1a1a1a}.mb.l{left:48px}.mb.r{right:48px}
+.men{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px}
+.desk{position:absolute;left:calc(50% - 250px);bottom:104px;width:150px;height:64px;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.pin{position:absolute;left:calc(50% - 194px);bottom:180px;width:34px;height:34px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center}
+.pin i{width:10px;height:10px;border-radius:50%;background:#fff}
+.path{position:absolute;left:calc(50% - 100px);bottom:96px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+{
+/* ================================================================
+   상품·행거 데이터 — 사진이나 정보를 바꿀 때는 여기만 수정하세요.
+   - img: images 폴더의 파일 이름 (배경이 지워진 옷 사진 권장)
+   - hook: true면 행거에 걸이 막대를 그려 줍니다 (사진에 옷걸이가 없을 때)
+   - on: 처음 화면의 인식 여부. 실제 인식은 맨 아래 'BLE 인식 연결부'의 EGON 함수로 바꿉니다
+   - size: 이 옷의 사이즈 값만 넣으면 단위가 자동으로 정해집니다 ('M' → 알파벳, '100' → 국내 호칭, '48' → 유럽, 하의의 '30' → 인치, 'FREE' → 원 사이즈)
+   - type: 'top' | 'bottom' | 'dress' (하의는 숫자가 인치로 인식됩니다)  ·  sizeUnit을 넣으면 자동 대신 그 단위로 고정
+   - price가 없으면 가격 줄은 표시되지 않습니다.
+   운영 사이트에서는 이 목록 대신 Supabase의 상품(products)과 BLE 인식(tag_presence)을 씁니다.
+   이 목록은 매장 데이터를 불러오지 못했을 때만 보이는 예시입니다.
+   ================================================================ */
+/* ================================================================
+   운영 설정 — 다른 Supabase로 옮길 때는 아래 두 줄만 바꾸면 됩니다.
+   ================================================================ */
+const CONFIG = {
+  supabaseUrl: 'https://hnnsiqgiibqgiyskdxyj.supabase.co',
+  supabaseKey: 'sb_publishable_ylnOekVqABfCQRtqlPL-lg_tOPEOHLF',
+  assetBase: '',   // DB의 image_url이 /products/... 처럼 상대 주소일 때 붙일 주소
+  staffDashboard: 'https://postic-three.vercel.app/admin',
+  pollMs: 2000
+};
+/* 배경을 지운 행거용 사진 (있으면 DB 사진 대신 사용). 새 옷도 images 폴더에 '태그ID.webp'로 넣고 여기에 한 줄 추가하면 됩니다. */
+const CUTOUTS = { 'A7-32F1': 'p_jacket.webp', 'B2-19C7': 'p_cord.webp', 'C4-77A0': 'p_parka.webp' };
+const COLOR_HEX = { '블랙': '#1a1a1a', '화이트': '#f4f2ee', '아이보리': '#efe8da', '베이지': '#d8cfc2', '카멜': '#b08a5a', '브라운': '#5a3a28', '그레이': '#8a8d90', '차콜': '#3b3d40', '네이비': '#1f2a44', '블루': '#2f5d9a', '카키': '#6b6a3f', '그린': '#3e5e44', '레드': '#b5371f', '토프': '#8a7d70', '크림': '#efe6d4' };
+const LIVE = { ok: false, error: '' };
+let SB = null;
+const DEVICE = (() => { try { let d = localStorage.getItem('egon-device'); if (!d) { d = 'web-' + Math.random().toString(36).slice(2, 14); localStorage.setItem('egon-device', d); } return d; } catch (e) { return 'web-' + Math.random().toString(36).slice(2, 14); } })();
+
+const STORE = { name: 'EGON HAUS', branch: 'Hongdae 3F', zone: 'Display zone A-01', fittingRoom: 'FR-03', pickupFloor: '1F' };
+const PRODUCTS = [
+  { id: 'A7-32F1', name: '3버튼 테일러드 자켓', price: 129000, color: '블랙', colorHex: '#1a1a1a', brand: 'COMME ÇA DU MODE MEN', material: '—', gate: 'G1-6F84', img: 'p_jacket.webp', hook: true, on: true, size: 'M' },
+  { id: 'B2-19C7', name: '셀비지 코듀로이 초어 자켓', price: 89000, color: '카멜', colorHex: '#b08a5a', brand: '', material: '—', gate: 'G1-6F84', img: 'p_cord.webp', hook: true, on: true, size: '100' },
+  { id: 'C4-77A0', name: '후디드 파카', price: 59000, color: '베이지', colorHex: '#d8cfc2', brand: '', material: '—', gate: 'G1-6F84', img: 'p_parka.webp', hook: true, on: false, size: 'FREE' },
+  { id: 'D1-0A21', name: '울 벨티드 코트', color: '토프', colorHex: '#8a7d70', brand: '', material: '—', gate: 'G1-6F84', img: 'h_coat.webp', on: true, size: '48' },
+  { id: 'D1-0A22', name: '브라운 니트 카디건', color: '브라운', colorHex: '#5a3a28', brand: '', material: '—', gate: 'G1-6F84', img: 'h_cardigan.webp', on: false, size: 'FREE' },
+  { id: 'D1-0A23', name: '와이드 울 팬츠', color: '블랙', colorHex: '#1a1a1a', brand: '', material: '—', gate: 'G1-6F84', img: 'h_pants.webp', type: 'bottom', on: true, size: '30' },
+  { id: 'D1-0A24', name: '케이블 크롭 니트', color: '크림', colorHex: '#efe6d4', brand: '', material: '—', gate: 'G1-6F84', img: 'h_cable.webp', on: false, size: 'S' },
+  { id: 'E3-1B31', name: '슬리브리스 맥시 드레스', color: '블랙', colorHex: '#1a1a1a', brand: '', material: '—', gate: 'G2-7A10', img: 'h_dress.webp', on: false, size: 'S' },
+  { id: 'E3-1B32', name: '레드 니트 카디건', color: '레드', colorHex: '#b5371f', brand: '', material: '—', gate: 'G2-7A10', img: 'h_red.webp', on: true, size: 'FREE' },
+  { id: 'E3-1B33', name: '차콜 체스터 코트', color: '차콜', colorHex: '#3b3d40', brand: '', material: '—', gate: 'G2-7A10', img: 'h_charcoal.webp', on: true, size: '50' },
+  { id: 'E3-1B34', name: '화이트 코튼 셔츠', color: '화이트', colorHex: '#f4f2ee', brand: '', material: '—', gate: 'G2-7A10', img: 'h_shirt.webp', on: false, size: '95' }
+];
+const HANGERS = [
+  { id: 'HG-01', gate: 'GW-01', items: ['A7-32F1', 'B2-19C7', 'C4-77A0'] },
+  { id: 'HG-02', gate: 'GW-01', items: ['D1-0A21', 'D1-0A22', 'D1-0A23', 'D1-0A24'] },
+  { id: 'HG-03', gate: 'GW-02', items: ['E3-1B31', 'E3-1B32', 'E3-1B33', 'E3-1B34'] }
+];
+/* 기본 데이터 보관 (직원용 상품 관리에서 바꾼 내용이 이 위에 덮어써집니다) */
+const DEFAULTS = PRODUCTS.map(p => ({ ...p, hanger: (HANGERS.find(h => h.items.includes(p.id)) || {}).id, order: HANGERS.reduce((o, h) => h.items.includes(p.id) ? h.items.indexOf(p.id) : o, 0) }));
+const SIZES = {
+  alpha: { label: '알파벳 사이즈', scale: ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'], show: 4, base: ['S', 'M', 'L', 'XL'] },
+  kr: { label: '국내 호칭 사이즈', scale: ['80', '85', '90', '95', '100', '105', '110', '115', '120'], show: 5 },
+  eu: { label: '유럽 사이즈', scale: ['36', '38', '40', '42', '44', '46', '48', '50', '52', '54', '56', '58'], show: 5 },
+  inch: { label: '인치 사이즈', scale: ['24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '38', '40'], show: 5 },
+  free: { label: '원 사이즈', scale: ['FREE'], show: 1 }
+};
+const HANGER_META = { 'HG-01': 'GW-01', 'HG-02': 'GW-01', 'HG-03': 'GW-02' };
+const PAYMENTS = [ { id: 'card', label: '신용 · 체크카드' }, { id: 'kakao', label: '카카오페이' }, { id: 'naver', label: '네이버페이' }, { id: 'desk', label: '픽업 데스크에서 결제' } ];
+const LOOKBOOK = [ { img: 'hero.webp', alt: '행거에 걸린 코트와 니트를 감싸는 블랙 리본 연출 컷', title: '레이어드 코트 룩' }, { img: 'racklight.webp', alt: '밝은 벽 앞 행거에 걸린 코트와 셔츠' }, { img: 'rackdark.webp', alt: '조명 아래 행거에 걸린 옷들' } ];
+/* ================================================================ */
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const won = n => n.toLocaleString('ko-KR') + '원';
+const IMG = f => { f = String(f || ''); if (/^https:\/\//.test(f)) return f; if (f.startsWith('/')) return CONFIG.assetBase + f; return 'images/' + f.replace(/[^\w.-]/g, ''); };
+const byId = id => PRODUCTS.find(p => p.id === id);
+const hangerOf = id => HANGERS.find(h => h.items.includes(id)) || HANGERS[0];
+const BOTTOM_WORDS = /팬츠|바지|슬랙스|진|데님|스커트|쇼츠|반바지|pants|jeans|skirt|shorts|trouser/i;
+/* 사이즈 값만으로 단위를 자동 판단 */
+function detectUnit(value, p = {}) {
+  const v = String(value || '').trim().toUpperCase();
+  if (p.sizeUnit && SIZES[p.sizeUnit]) return p.sizeUnit;
+  if (!v || /^(FREE|F|ONE ?SIZE|OS|프리)$/.test(v)) return 'free';
+  if (/^(\d?X{0,3}[SL]|M|XXS|XS|XL|XXL|\dXL)$/.test(v)) return 'alpha';
+  const n = parseFloat(v);
+  if (isNaN(n)) return 'free';
+  const bottom = p.type === 'bottom' || BOTTOM_WORDS.test(p.name || '');
+  if (bottom && n >= 23 && n <= 42) return 'inch';
+  if (n >= 75) return 'kr';
+  if (n >= 34 && n <= 60 && n % 2 === 0) return 'eu';
+  if (n >= 23 && n <= 42) return 'inch';
+  return 'eu';
+}
+function sizeInfo(p) {
+  if (p.sizes && typeof p.sizes === 'object' && Object.keys(p.sizes).length) {
+    const keys = Object.keys(p.sizes).map(k => String(k).trim().toUpperCase());
+    const unit = detectUnit(keys[0], p), sys = SIZES[unit];
+    const ord = k => { const i = sys.scale.indexOf(k); return i < 0 ? (parseFloat(k) || 999) : i; };
+    const list = unit === 'free' ? ['FREE'] : keys.slice().sort((a, b) => ord(a) - ord(b));
+    const avail = Object.entries(p.sizes).filter(([, q]) => Number(q) > 0).map(([k]) => String(k).trim().toUpperCase());
+    return { unit, label: sys.label, list, value: avail[0] || list[0], avail, keyOf: v => Object.keys(p.sizes).find(k => String(k).trim().toUpperCase() === v) };
+  }
+  const raw = typeof p.size === 'object' && p.size ? p.size.value : p.size;
+  const value = String(raw || 'FREE').trim().toUpperCase().replace(/^프리$/, 'FREE');
+  const unit = detectUnit(value, p), sys = SIZES[unit];
+  let list;
+  if (unit === 'free') list = ['FREE'];
+  else if (unit === 'alpha' && sys.base.includes(value)) list = sys.base;
+  else {
+    const sc = sys.scale.slice(); if (!sc.includes(value)) { sc.push(value); sc.sort((a, b) => unit === 'alpha' ? 0 : parseFloat(a) - parseFloat(b)); }
+    const i = sc.indexOf(value), half = Math.floor(sys.show / 2);
+    let st = Math.max(0, Math.min(sc.length - sys.show, i - half)); list = sc.slice(st, st + sys.show);
+  }
+  return { unit, label: sys.label, list, value: unit === 'free' ? 'FREE' : value };
+}
+const slug = id => id.toLowerCase();
+const fromSlug = s => PRODUCTS.find(p => slug(p.id) === s);
+const ARROW = c => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>`;
+const BACK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>`;
+const DOOR = (s, c = '#111', w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M6 21V3h12v18"/><path d="M14.5 12h.01"/></svg>`;
+const BAG = (s, c = '#111', w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>`;
+
+/* ---------- 상태 (이 브라우저에서만 기억) ---------- */
+const S = { scanning: false, lastProduct: PRODUCTS[0].id, fitting: null, order: null, pay: 'card' };
+try { const saved = JSON.parse(localStorage.getItem('egon-state') || '{}'); Object.assign(S, { lastProduct: saved.lastProduct || S.lastProduct, fitting: saved.fitting || null, order: saved.order || null }); } catch (e) {}
+const save = () => { try { localStorage.setItem('egon-state', JSON.stringify({ lastProduct: S.lastProduct, fitting: S.fitting, order: S.order })); } catch (e) {} };
+let timers = [];
+const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+/* ---------- 라우팅: #rail-1 · #product-a7-32f1 · #lookbook · #fitting · #buy-a7-32f1 · #pickup ---------- */
+function route() {
+  clearTimers(); window.onresize = null;
+  const h = (location.hash || '#rail-1').slice(1);
+  let m, view = 'rail';
+  if ((m = h.match(/^rail-(\d)$/))) { view = 'rail'; renderRail(+m[1] - 1); }
+  else if (h === 'product') { view = 'product'; location.replace('#product-' + slug(S.lastProduct)); return; }
+  else if ((m = h.match(/^product-(.+)$/)) && fromSlug(m[1])) { view = 'product'; renderProduct(fromSlug(m[1])); }
+  else if (h === 'lookbook') { view = 'lookbook'; renderLookbook(); }
+  else if (h === 'fitting') { view = 'fitting'; renderFitting(); }
+  else if ((m = h.match(/^buy-(.+)$/)) && fromSlug(m[1])) { view = 'buy'; renderBuy(fromSlug(m[1])); }
+  else if (h === 'pickup') { view = 'pickup'; renderPickup(); }
+  else if (h === 'admin') { view = 'admin'; renderAdmin(); }
+  else { renderRail(0); }
+  document.querySelectorAll('[data-nav]').forEach(a => { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  $('#scanBtn').hidden = view !== 'rail';
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+const go = h => { if (location.hash === h) route(); else location.hash = h; };
+
+function setStatus() {
+  $('#statusDot').style.background = S.scanning ? '#9a9a9a' : 'var(--blue)';
+  $('#statusText').textContent = S.scanning ? '스캔 중' : '실시간 인식 중';
+}
+
+/* ================= 01 RAIL ================= */
+function garment(p, i) {
+  const lit = p.on && !S.scanning;
+  return `<a class="g" href="#product-${slug(p.id)}" aria-label="${esc(p.name)} · ${lit ? '인식됨' : S.scanning ? '찾는 중' : '감지 안 됨'}">
+    <span class="slot en">S${String(i + 1).padStart(2, '0')}</span>
+    <span class="carrier"><i style="background:${lit ? 'var(--blue)' : '#6f767c'};box-shadow:${lit ? '0 0 6px 1px rgba(16,152,209,.7)' : 'none'}"></i></span>
+    ${p.hook ? '<svg class="rod" width="30" height="34" viewBox="0 0 30 34" fill="none" stroke="#8e959b" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 0v23"/><circle cx="15" cy="28" r="4.5"/></svg>' : ''}
+    <img src="${IMG(p.img)}" alt="${esc(p.name)}" class="${lit ? '' : 'off'}" style="margin-top:${p.hook ? -4 : -12}px">
+    <span class="gn" style="color:${lit ? '#111' : '#8a8a8a'}">${esc(p.name)}</span>
+    ${p.price ? `<span class="gp">${won(p.price)}</span>` : ''}
+    <span class="gs" style="color:${lit ? '#111' : '#9a9a9a'}"><i style="background:${lit ? 'var(--blue)' : '#cfcfcf'}"></i>${S.scanning ? '찾는 중' : p.on ? '인식됨' : '감지 안 됨'}</span>
+  </a>`;
+}
+function hangerPanel(h) {
+  const items = h.items.map(byId);
+  const on = S.scanning ? 0 : items.filter(p => p.on).length;
+  return `<section class="panel" aria-label="행거 ${h.id}">
+    <div class="ptop light">${h.id} · ${h.gate}</div>
+    <div class="railbox">
+      <div class="ticks"></div><div class="ticks2"></div>
+      <div class="bar"></div>
+      <div class="mount l"><b></b><b></b></div><div class="mount r"><b></b><b></b></div>
+      ${S.scanning ? '<div class="sweep"></div>' : ''}
+      <div class="gs-row">${items.map(garment).join('')}</div>
+    </div>
+    <div class="pdet en light"><b>${on}/${items.length}</b> DETECTED</div>
+  </section>`;
+}
+function renderRail(idx) {
+  idx = Math.max(0, Math.min(HANGERS.length - 1, idx || 0));
+  const total = HANGERS.reduce((n, h) => n + h.items.length, 0);
+  $('#app').innerHTML = `
+  <header class="rhead">
+    <div><span class="light">${esc(STORE.branch)} — ${esc(STORE.zone)}</span>
+      <h1 class="rh1 en">Now on the Rail</h1>
+      <p class="p" style="margin-top:6px">찾던 옷은, 이미 여기 걸려 있어요. 지금 이 매장 행거에 있는 옷이 실시간으로 보여요.</p></div>
+    <div class="rctl">
+      <div style="text-align:right"><div class="rid en" id="rId"></div><div class="rsub" id="rSub"></div></div>
+      <button class="arr" id="prev" type="button" aria-label="이전 행거"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="arr" id="next" type="button" aria-label="다음 행거"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+  </header>
+  <div class="rail" id="rail" tabindex="0" aria-label="행거 목록, 좌우로 넘기기">${HANGERS.map(hangerPanel).join('')}<div class="tail" aria-hidden="true"></div></div>
+  <footer class="rfoot">
+    <div style="display:flex;align-items:center;gap:16px"><div class="dots" id="dots"></div><span style="font-size:13px;color:var(--mute)">옆으로 넘기면 다른 행거의 옷이 나와요</span></div>
+    <span style="display:flex;align-items:center;gap:20px"><span class="en light" style="font-size:12px">Rail 01 — ${String(HANGERS.length).padStart(2, '0')} · ${total} pieces · live</span><a href="#admin" style="font-size:12px;color:var(--soft)">직원용 상품 관리</a></span>
+  </footer>`;
+  const rail = $('#rail'), panels = [...rail.querySelectorAll('.panel')];
+  let cur = idx;
+  const center = (i, smooth) => { const p = panels[i]; rail.scrollTo({ left: p.offsetLeft + p.offsetWidth / 2 - rail.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' }); };
+  const paint = i => {
+    cur = i; const h = HANGERS[i], items = h.items.map(byId), on = S.scanning ? 0 : items.filter(p => p.on).length;
+    $('#rId').innerHTML = `${h.id}<span> / ${String(HANGERS.length).padStart(2, '0')}</span>`;
+    $('#rSub').innerHTML = `게이트 ${h.gate} · <b>${on}/${items.length}벌</b> 인식`;
+    $('#dots').innerHTML = HANGERS.map((_, k) => `<i style="width:${k === i ? 28 : 8}px;background:${k === i ? '#111' : '#d0d0d0'}"></i>`).join('');
+    const last = i === HANGERS.length - 1, first = i === 0;
+    $('#prev').className = 'arr' + (last ? ' on' : '') + (first ? ' dim' : '');
+    $('#next').className = 'arr' + (last ? ' dim' : ' on');
+    $('#prev').disabled = first; $('#next').disabled = last;
+    const want = '#rail-' + (i + 1);
+    if (location.hash !== want) history.replaceState(null, '', want);
+  };
+  paint(idx);
+  requestAnimationFrame(() => center(idx, false));
+  let t; rail.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => {
+    const mid = rail.scrollLeft + rail.clientWidth / 2; let best = 0, bd = 1e9;
+    panels.forEach((p, k) => { const d = Math.abs(p.offsetLeft + p.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = k; } });
+    if (best !== cur) paint(best);
+  }, 60); });
+  $('#prev').onclick = () => { if (cur > 0) { paint(cur - 1); center(cur, true); } };
+  $('#next').onclick = () => { if (cur < HANGERS.length - 1) { paint(cur + 1); center(cur, true); } };
+  rail.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') $('#prev').click(); if (e.key === 'ArrowRight') $('#next').click(); });
+  window.onresize = () => center(cur, false);
+}
+$('#scanBtn').onclick = () => {
+  if (S.scanning) return;
+  const keep = (location.hash.match(/^#rail-(\d)$/) || [, '1'])[1];
+  S.scanning = true; setStatus(); renderRail(+keep - 1);
+  timers.push(setTimeout(() => { S.scanning = false; setStatus(); const k = (location.hash.match(/^#rail-(\d)$/) || [, keep])[1]; if (location.hash.startsWith('#rail')) renderRail(+k - 1); }, 2600));
+};
+
+/* ================= 02 PRODUCT ================= */
+function sizeGrid(p) {
+  const sys = sizeInfo(p);
+  return `<div class="sizes" role="list" aria-label="${sys.label}" style="grid-template-columns:repeat(${sys.list.length},minmax(0,1fr))">
+    ${sys.list.map(v => (sys.avail ? sys.avail.includes(v) : v === sys.value) ? `<div class="sz on en" role="listitem" aria-current="true">${esc(v)}</div>` : `<div class="sz en" role="listitem">${esc(v)}</div>`).join('')}
+  </div>`;
+}
+function renderProduct(p) {
+  S.lastProduct = p.id; save();
+  if (SB) try { SB.rpc('track_event', { p_device: DEVICE, p_type: 'view_product', p_product: p.id }); } catch (e) {}
+  const h = hangerOf(p.id), hi = HANGERS.indexOf(h), sys = sizeInfo(p);
+  const lit = p.on && !S.scanning;
+  $('#app').innerHTML = `<div class="wrap">
+    <div style="flex:1 1 560px;display:flex;flex-direction:column;gap:16px">
+      <a class="back" href="#rail-${hi + 1}">${BACK}행거 ${h.id}로 돌아가기</a>
+      <div class="stage" id="stage">
+        <div class="bar" style="top:54px"></div><div class="ticks" style="top:74px"></div>
+        <span class="carrier big-c"><i style="background:${lit ? 'var(--blue)' : '#6f767c'};box-shadow:${lit ? '0 0 6px 1px rgba(16,152,209,.7)' : 'none'}"></i></span>
+        ${p.hook ? '<svg class="rod2" width="30" height="40" viewBox="0 0 30 40" fill="none" stroke="#8e959b" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 0v27"/><circle cx="15" cy="32" r="4.5"/></svg>' : ''}
+        <img id="pimg" src="${IMG(p.img)}" alt="${esc(p.name)}" style="margin-top:${p.hook ? 100 : 70}px">
+        <div class="lens" id="lens" hidden></div>
+        <span class="light tag">Tag ${esc(p.id)}</span>
+        <span class="chip"><i style="background:${lit ? 'var(--blue)' : '#9a9a9a'}"></i>${lit ? '인식됨' : '감지 안 됨'} · 행거 ${h.id} 앞</span>
+      </div>
+    </div>
+    <div style="flex:1 1 440px;max-width:560px;display:flex;flex-direction:column;padding-top:60px">
+      <span style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)"><i style="width:10px;height:10px;border-radius:50%;background:${esc(p.colorHex)};border:1px solid #ddd"></i>${esc(p.color)}${p.brand ? ' · ' + esc(p.brand) : ''}</span>
+      <h1 style="margin:14px 0 0;font-size:30px;line-height:42px;font-weight:700;letter-spacing:-.5px">${esc(p.name)}</h1>
+      ${p.price ? `<span style="margin-top:10px;font-size:22px">${won(p.price)}</span>` : ''}
+      <div style="margin-top:36px;display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-size:15px;font-weight:700">사이즈</h2><span style="font-size:12px;color:var(--soft)">${sys.label}${!sys.avail || sys.avail.length <= 1 ? ' · 빈티지 단 1점' : ''}</span></div>
+      ${sizeGrid(p)}
+      <dl class="rows" style="margin-top:32px">
+        <div class="row"><dt>소재</dt><dd style="display:flex;align-items:center;gap:8px"><i style="width:6px;height:6px;border-radius:50%;background:var(--teal)"></i>${esc(p.material)}</dd></div>
+        <div class="row"><dt>태그 ID</dt><dd class="en" style="font-weight:700">${esc(p.id)}</dd></div>
+        <div class="row"><dt>추정 위치</dt><dd>${esc(STORE.zone.replace('Display zone', '디스플레이 존'))} · 행거 ${h.id}</dd></div>
+        <div class="row"><dt>수신 게이트</dt><dd class="en" style="font-weight:700">${esc(p.gate)}</dd></div>
+        <div class="row"><dt>피팅룸</dt><dd><a href="#fitting" style="font-weight:700">${STORE.fittingRoom} ›</a></dd></div>
+      </dl>
+      <div style="margin-top:28px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+        <button class="b-soft" id="doFit" type="button">피팅하기</button>
+        <a class="b-black" href="#buy-${slug(p.id)}">구매하기</a>
+      </div>
+      <p style="margin:14px 0 0;font-size:12px;line-height:19px;color:var(--soft)">피팅은 직원이 ${STORE.fittingRoom}에 준비해 드리고, 구매하시면 ${STORE.pickupFloor} 픽업 데스크에서 전달해 드립니다.</p>
+    </div>
+  </div>`;
+  $('#doFit').onclick = () => requestFitting(p.id);
+  // 확대 렌즈: 사진 크기는 그대로, 작은 네모만 2배로 보여줌
+  const stage = $('#stage'), img = $('#pimg'), lens = $('#lens'), L = 168, Z = 2;
+  lens.style.backgroundImage = `url(${IMG(p.img)})`;
+  const move = (cx, cy) => {
+    const sr = stage.getBoundingClientRect(), ir = img.getBoundingClientRect();
+    const x = cx - sr.left, y = cy - sr.top, ix = cx - ir.left, iy = cy - ir.top;
+    lens.hidden = false;
+    lens.style.left = (x - L / 2) + 'px'; lens.style.top = (y - L / 2) + 'px';
+    lens.style.backgroundSize = (ir.width * Z) + 'px ' + (ir.height * Z) + 'px';
+    lens.style.backgroundPosition = (-(ix * Z - L / 2)) + 'px ' + (-(iy * Z - L / 2)) + 'px';
+  };
+  stage.addEventListener('mousemove', e => move(e.clientX, e.clientY));
+  stage.addEventListener('mouseleave', () => lens.hidden = true);
+  stage.addEventListener('touchstart', e => { const t = e.touches[0]; move(t.clientX, t.clientY); }, { passive: true });
+  stage.addEventListener('touchmove', e => { const t = e.touches[0]; if (t) move(t.clientX, t.clientY); e.preventDefault(); }, { passive: false });
+  stage.addEventListener('touchend', () => lens.hidden = true);
+}
+
+/* ================= 03 LOOKBOOK ================= */
+function renderLookbook() {
+  const [a, b, c] = LOOKBOOK;
+  const fit = S.fitting, ord = S.order;
+  $('#app').innerHTML = `
+  <header style="padding:28px 56px 0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px">
+    <div><a class="back" href="#rail-1">${BACK}Now on the Rail</a><h1 class="h1">룩북과 매장 안내</h1></div>
+  </header>
+  <div class="wrap" style="padding-top:28px;gap:56px">
+    <div style="flex:999 1 640px;display:flex;flex-direction:column;gap:12px">
+      <figure class="fig" style="height:420px"><img src="${IMG(a.img)}" alt="${esc(a.alt)}"><figcaption><span class="en" style="font-weight:700;font-size:13px;letter-spacing:2px">LOOKBOOK</span><span style="font-size:20px;font-weight:700">${esc(a.title || '')}</span></figcaption></figure>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+        <figure class="fig" style="height:200px"><img src="${IMG(b.img)}" alt="${esc(b.alt)}" style="object-position:30% center"></figure>
+        <figure class="fig" style="height:200px;background:#1c1a18"><img src="${IMG(c.img)}" alt="${esc(c.alt)}" style="object-position:75% center"></figure>
+      </div>
+    </div>
+    <div style="flex:1 1 380px;display:flex;flex-direction:column">
+      <h2 style="margin:0;font-size:15px;font-weight:700">매장 안내</h2>
+      <div class="rows" style="margin-top:14px">
+        <a class="srow" href="#fitting"><span class="sthumb" style="background:#1c1a18"><img src="${IMG('fitting.webp')}" alt=""></span><span class="sbody"><b class="en">${STORE.fittingRoom} <span style="font-family:'Noto Sans KR';font-weight:500;font-size:15px">피팅룸</span></b><span>${fit ? (fit.pos > 1 ? `지금 ${fit.pos}번째 순서예요` : '피팅룸이 배정됐어요') : '요청하면 순서대로 안내해 드려요'}</span></span><span class="schev">›</span></a>
+        <a class="srow" href="#pickup"><span class="sthumb en" style="font-weight:700;font-size:28px;background:none;justify-content:flex-start">${STORE.pickupFloor}</span><span class="sbody"><b>픽업 데스크</b><span>입구 좌측 · 번호로 받아가세요</span></span><span class="schev">›</span></a>
+        <button class="srow" id="refresh" type="button"><span class="sthumb en" style="font-weight:700;font-size:28px;background:none;justify-content:flex-start">—</span><span class="sbody"><b>갱신</b><span id="refreshTxt">눌러서 최신 상태로 불러오기</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+      </div>
+      <h2 style="margin:36px 0 0;font-size:15px;font-weight:700">내 진행 상황</h2>
+      <div class="rows" style="margin-top:14px">
+        ${!fit && !ord ? `<div class="row" style="min-height:76px;justify-content:flex-start;gap:14px">${BAG(20)}<span style="color:#444">진행 중인 주문이 없어요</span></div>` : ''}
+        ${fit ? `<a class="row" href="#fitting" style="min-height:64px;text-decoration:none"><span style="display:flex;gap:12px;align-items:center">${DOOR(18)}피팅 · ${esc(byId(fit.id).name)}</span><b>${fit.pos > 1 ? fit.pos + '번째 대기' : '입장 준비'}</b></a>` : ''}
+        ${ord ? `<a class="row" href="#pickup" style="min-height:64px;text-decoration:none"><span style="display:flex;gap:12px;align-items:center">${BAG(18)}픽업 · ${esc(byId(ord.id).name)}</span><b class="en">No. ${esc(ord.no)}</b></a>` : ''}
+      </div>
+      <p class="en light" style="margin:auto 0 0;padding-top:20px;font-size:12px">${esc(STORE.name)} ${esc(STORE.branch)} · ${esc(STORE.zone)}</p>
+    </div>
+  </div>`;
+  $('#refresh').onclick = () => { const n = new Date(); $('#refreshTxt').textContent = `마지막 갱신 ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; };
+}
+
+/* ================= 04 FITTING ================= */
+async function requestFitting(id) {
+  if (S.fitting && S.fitting.id === id) return go('#fitting');
+  const p = byId(id), si = sizeInfo(p), btn = $('#doFit');
+  if (LIVE.ok) {
+    if (btn) { btn.disabled = true; btn.textContent = '요청하는 중…'; }
+    const { data, error } = await SB.rpc('place_order', { p_device: DEVICE, p_product: id, p_size: si.keyOf ? si.keyOf(si.value) : si.value, p_type: 'fitting', p_pay_method: null });
+    if (error) { if (btn) { btn.disabled = false; btn.textContent = '피팅하기'; } return showToast(orderError(error)); }
+    S.fitting = { id, orderId: data.id, pos: 2, at: Date.now() }; save(); await syncOrders();
+  } else S.fitting = { id, pos: 2, at: Date.now() };
+  save(); go('#fitting');
+}
+function renderFitting() {
+  const f = S.fitting;
+  if (!f) {
+    $('#app').innerHTML = `<div class="wrap" style="align-items:center;justify-content:center">
+      <div style="max-width:960px;display:flex;flex-direction:column;align-items:center;text-align:center">
+        <span style="width:210px;height:210px;border-radius:50%;border:1.5px solid #d6d6d6;display:flex;align-items:center;justify-content:center">${DOOR(92, '#111', 1.3)}</span>
+        <span class="light" style="margin-top:32px;font-size:14px;letter-spacing:1.6px">Fitting room ${STORE.fittingRoom}</span>
+        <h1 style="margin:16px 0 0;font-size:56px;line-height:70px;font-weight:700;letter-spacing:-1.2px">피팅을 요청하지 않았습니다.</h1>
+        <p style="margin:18px 0 0;font-size:19px;line-height:30px;color:var(--mute)">입어보고 싶은 옷을 고른 뒤 상품 화면에서 피팅하기를 눌러주세요.</p>
+        <div style="margin-top:72px;display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+          <a class="b-black" href="#rail-1" style="height:58px;font-size:17px;padding:0 30px">옷 둘러보기</a>
+          <a class="b-line" href="#product" style="height:58px;font-size:17px;padding:0 28px">피팅 요청하기</a>
+        </div>
+      </div></div>`;
+    return;
+  }
+  const p = byId(f.id);
+  const item = `<div style="display:flex;align-items:center;gap:18px;min-height:96px;border-bottom:1px solid var(--line)">
+      <div class="thumb"><img src="${IMG(p.img)}" alt="${esc(p.name)}"></div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px">${esc(p.name)}</span><span style="font-size:13px;color:var(--mute)">${esc(p.color)} · ${esc(sizeInfo(p).value)}${f.pos > 1 ? ' · 피팅 요청됨' : ''}</span></div>
+      <span class="en" style="font-weight:700;font-size:14px;color:var(--mute)">${esc(p.id)}</span></div>`;
+  const photo = cap => `<figure class="fig" style="height:560px;background:#1c1a18"><img src="${IMG('fitting.webp')}" alt="피팅룸 ${STORE.fittingRoom}"><figcaption style="top:20px;bottom:auto;color:#e8e2d8" class="light">${cap}</figcaption></figure>`;
+  if (f.pos > 1) {
+    $('#app').innerHTML = `<div class="wrap" style="gap:72px">
+      <div style="flex:1 1 560px;display:flex;flex-direction:column">
+        <span class="light" style="margin-top:44px">Fitting room ${STORE.fittingRoom} · Queue</span>
+        <div style="margin-top:8px;display:flex;align-items:flex-end;gap:16px"><span class="en" style="font-weight:700;font-size:200px;line-height:180px;letter-spacing:-4px">${f.pos}</span><span style="padding-bottom:18px;font-size:28px;font-weight:700">번째</span></div>
+        <h1 style="margin:28px 0 0;font-size:28px;line-height:40px;font-weight:700">지금 ${f.pos}번째 순서예요</h1>
+        <p class="p">피팅룸이 한 곳이라 순서대로 안내해 드려요. 차례가 되면 이 화면에서 바로 알려드릴게요.</p>
+        <ol class="queue" aria-label="대기 순서">
+          <li><span class="qn en" style="background:#111;color:#fff">1</span><span>이용 중</span></li><li class="ql"></li>
+          <li><span class="qn en pulse" style="background:var(--blue);color:#fff">${f.pos}</span><b>나</b></li><li class="ql" style="background:#e2e2e2"></li>
+          <li><span class="qn" style="border:2px solid #cfcfcf">${DOOR(18, '#9a9a9a', 2)}</span><span style="color:#8a8a8a">입장</span></li>
+        </ol>
+        <div style="margin-top:auto;padding-top:32px;display:flex;gap:10px;flex-wrap:wrap"><a class="b-black" href="#buy-${slug(p.id)}">이 옷 구매하기${ARROW('#fff')}</a><a class="b-line" href="#rail-1">기다리는 동안 둘러보기</a><button class="b-text" id="cancel" type="button">요청 취소</button></div>
+      </div>
+      <div style="flex:1 1 480px;max-width:600px;display:flex;flex-direction:column">${photo(STORE.fittingRoom + ' · 이용 중')}${item}</div>
+    </div>`;
+    // 예시: 앞 사람이 끝나면 순서가 줄어듭니다 (실제 연결 시 서버 값으로 대체)
+    if (!LIVE.ok) timers.push(setTimeout(() => { if (S.fitting) { S.fitting.pos = 1; save(); if (location.hash === '#fitting') renderFitting(); } }, 12000));
+  } else {
+    $('#app').innerHTML = `<div class="wrap" style="gap:72px">
+      <div style="flex:1 1 560px;display:flex;flex-direction:column">
+        <a class="back" href="#product-${slug(p.id)}">${BACK}상품으로 돌아가기</a>
+        <span class="light" style="margin-top:36px">Fitting room</span>
+        <span class="big en">${STORE.fittingRoom}</span>
+        <h1 style="margin:18px 0 0;font-size:28px;line-height:40px;font-weight:700">피팅룸이 배정됐어요</h1>
+        <p class="p">직원이 고른 옷을 ${STORE.fittingRoom}에 준비해 드려요. 준비가 끝나면 이 화면에서 바로 알려드릴게요.</p>
+        <ol class="steps">
+          <li><span class="sd" style="background:#111"></span><span class="sl" style="background:#111"></span><b>요청 완료</b></li>
+          <li><span class="sd pulse" style="background:var(--blue)"></span><span class="sl"></span><b>직원이 준비 중</b></li>
+          <li><span class="sd" style="border:2px solid #cfcfcf;background:#fff"></span><span style="color:#8a8a8a">입장 가능</span></li>
+        </ol>
+        <div style="margin-top:auto;padding-top:32px;display:flex;gap:10px;flex-wrap:wrap">
+          <a class="b-black" href="#buy-${slug(p.id)}">이 옷 구매하기${ARROW('#fff')}</a>
+          <a class="b-line" href="#rail-1">행거 계속 둘러보기</a>
+          <button class="b-text" id="cancel" type="button">요청 취소</button>
+        </div>
+      </div>
+      <div style="flex:1 1 480px;max-width:600px;display:flex;flex-direction:column">${photo(STORE.fittingRoom)}${item}</div>
+    </div>`;
+  }
+  $('#cancel').onclick = () => { S.fitting = null; save(); renderFitting(); };
+}
+
+/* ================= 05 BUY ================= */
+function renderBuy(p) {
+  const sys = sizeInfo(p);
+  $('#app').innerHTML = `<div class="wrap" style="gap:72px">
+    <div style="flex:1 1 560px;display:flex;flex-direction:column">
+      <a class="back" href="${S.fitting && S.fitting.id === p.id ? '#fitting' : '#product-' + slug(p.id)}">${BACK}${S.fitting && S.fitting.id === p.id ? '피팅룸으로 돌아가기' : '상품으로 돌아가기'}</a>
+      <span class="light" style="margin-top:28px">Checkout</span>
+      <h1 class="h1" style="margin-top:8px">구매하기</h1>
+      <div style="margin-top:28px;display:flex;gap:32px;flex-wrap:wrap">
+        <div style="flex:0 0 240px;height:300px;background:#f4f4f2;display:flex;align-items:center;justify-content:center"><img src="${IMG(p.img)}" alt="${esc(p.name)}" style="max-width:170px;max-height:260px"></div>
+        <div style="flex:1 1 260px;display:flex;flex-direction:column">
+          <span style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)"><i style="width:10px;height:10px;border-radius:50%;background:${esc(p.colorHex)};border:1px solid #ddd"></i>${esc(p.color)}${p.brand ? ' · ' + esc(p.brand) : ''}</span>
+          <span style="margin-top:10px;font-size:22px;line-height:30px;font-weight:700">${esc(p.name)}</span>
+          ${p.price ? `<span style="margin-top:6px;font-size:18px">${won(p.price)}</span>` : ''}
+          ${S.fitting && S.fitting.id === p.id ? `<span class="pill" style="margin-top:14px;align-self:flex-start;height:30px;font-size:12px"><span class="dot" style="width:7px;height:7px"></span>피팅룸 ${STORE.fittingRoom}에서 입어본 옷</span>` : ''}
+          <span style="margin-top:auto;padding-top:20px;font-size:13px;font-weight:700">사이즈 <span style="font-weight:400;color:var(--soft)">· ${sys.label} · 빈티지 단 1점</span></span>
+          ${sizeGrid(p)}
+        </div>
+      </div>
+      <div class="rows" style="margin-top:32px"><div class="row" style="min-height:72px;justify-content:flex-start"><span class="en" style="font-weight:700;font-size:22px">${STORE.pickupFloor}</span><span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">매장 픽업</b><span style="font-size:13px;color:var(--mute)">결제가 끝나면 1층 입구 좌측 픽업 데스크에서 바로 받아가세요</span></span></div></div>
+    </div>
+    <div style="flex:1 1 420px;max-width:520px;display:flex;flex-direction:column;padding-top:72px">
+      <h2 style="margin:0;font-size:15px;font-weight:700">결제 수단</h2>
+      <div class="rows" role="radiogroup" aria-label="결제 수단" style="margin-top:12px" id="pays"></div>
+      <dl class="rows" style="margin-top:36px">
+        <div class="row" style="border:0"><dt>상품 금액</dt><dd>${p.price ? won(p.price) : '매장 문의'}</dd></div>
+        <div class="row"><dt>픽업</dt><dd>0원</dd></div>
+        <div class="row" style="min-height:64px;border:0"><dt style="color:var(--ink);font-weight:700;font-size:15px">총 결제 금액</dt><dd class="en" style="font-weight:700;font-size:26px">${p.price ? won(p.price) : '—'}</dd></div>
+      </dl>
+      <button class="b-black" id="payBtn" type="button" style="margin-top:20px;height:60px;justify-content:space-between;padding:0 10px 0 28px;font-weight:700;font-size:16px"><span>${esc(sizeInfo(p).value)} 사이즈${p.price ? ' · ' + won(p.price) : ''} 결제하기</span><span style="width:42px;height:42px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center">${ARROW('#fff')}</span></button>
+      <p style="margin:12px 0 0;font-size:12px;line-height:19px;color:var(--soft)">결제하면 픽업 번호가 바로 나와요.</p>
+    </div>
+  </div>`;
+  const paint = () => { $('#pays').innerHTML = PAYMENTS.map(m => `<button class="pay" type="button" role="radio" aria-checked="${S.pay === m.id}" data-id="${m.id}"><span class="radio"><i style="background:${S.pay === m.id ? '#111' : 'transparent'}"></i></span>${m.label}</button>`).join(''); };
+  paint();
+  $('#pays').onclick = e => { const b = e.target.closest('.pay'); if (b) { S.pay = b.dataset.id; paint(); } };
+  $('#payBtn').onclick = async () => {
+    const btn = $('#payBtn'), si = sizeInfo(p);
+    if (LIVE.ok) {
+      btn.disabled = true;
+      const { data, error } = await SB.rpc('place_order', { p_device: DEVICE, p_product: p.id, p_size: si.keyOf ? si.keyOf(si.value) : si.value, p_type: 'purchase', p_pay_method: S.pay });
+      if (error) { btn.disabled = false; return showToast(orderError(error)); }
+      S.order = { id: p.id, orderId: data.id, no: data.pickup_code, status: data.status, pay: S.pay };
+    } else S.order = { id: p.id, no: String(Math.floor(Math.random() * 900) + 100), pay: S.pay };
+    if (S.fitting && S.fitting.id === p.id) S.fitting = null;
+    save(); go('#pickup');
+  };
+}
+
+/* ================= 06 PICKUP ================= */
+function renderPickup() {
+  const o = S.order;
+  if (!o) {
+    $('#app').innerHTML = `<div class="wrap" style="align-items:center;justify-content:center">
+      <div style="max-width:960px;display:flex;flex-direction:column;align-items:center;text-align:center">
+        <span style="width:210px;height:210px;border-radius:50%;border:1.5px solid #d6d6d6;display:flex;align-items:center;justify-content:center">${BAG(92, '#111', 1.3)}</span>
+        <span class="light" style="margin-top:32px;font-size:14px;letter-spacing:1.6px">Pickup ${STORE.pickupFloor}</span>
+        <h1 style="margin:16px 0 0;font-size:56px;line-height:70px;font-weight:700;letter-spacing:-1.2px">구매한 상품이 없습니다.</h1>
+        <p style="margin:18px 0 0;font-size:19px;line-height:30px;color:var(--mute)">상품 화면에서 구매하기를 누르면 픽업 번호와 장소가 여기에 나와요.</p>
+        <div style="margin-top:72px;display:flex;gap:12px;flex-wrap:wrap;justify-content:center"><a class="b-black" href="#rail-1" style="height:58px;font-size:17px;padding:0 30px">옷 둘러보기</a></div>
+      </div></div>`;
+    return;
+  }
+  const p = byId(o.id);
+  $('#app').innerHTML = `<div class="wrap" style="gap:72px">
+    <div style="flex:1 1 520px;display:flex;flex-direction:column">
+      <a class="back" href="#rail-1">${BACK}행거로 돌아가기</a>
+      <span class="light" style="margin-top:36px">Pickup</span>
+      <span class="big en">${STORE.pickupFloor}</span>
+      <h1 style="margin:18px 0 0;font-size:28px;line-height:40px;font-weight:700">픽업 데스크에서 받아가세요</h1>
+      <p class="p">1층 입구 좌측에 있어요. 픽업 번호를 보여주시면 바로 전달해 드려요.${o.pay === 'desk' ? ' 결제는 픽업 데스크에서 해주세요.' : ''}</p>
+      <div class="rows" style="margin-top:36px">
+        ${o.status ? `<div class="row" style="min-height:56px"><span style="color:var(--mute)">준비 상태</span><b style="display:flex;align-items:center;gap:8px"><i style="width:8px;height:8px;border-radius:50%;background:${o.status === 'preparing' ? 'var(--blue)' : '#111'}"></i>${o.status === 'preparing' ? '준비 중' : o.status === 'done' ? '전달 완료' : '준비 완료 · 받아가세요'}</b></div>` : ''}<div class="row" style="min-height:72px"><span style="color:var(--mute)">픽업 번호</span><span class="en" style="font-weight:700;font-size:36px;letter-spacing:1px">${esc(o.no)}</span></div>
+        <div class="row" style="min-height:84px;justify-content:flex-start;gap:16px"><div class="thumb" style="flex-basis:56px;height:64px"><img src="${IMG(p.img)}" alt="${esc(p.name)}"></div><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px">${esc(p.name)}</span><span style="font-size:13px;color:var(--mute)">${esc(p.color)} · ${esc(sizeInfo(p).value)}</span></span><span style="font-size:15px">${p.price ? won(p.price) : ''}</span></div>
+      </div>
+      <div style="margin-top:auto;padding-top:28px;display:flex;gap:10px;flex-wrap:wrap"><a class="b-black" href="#rail-1">행거 계속 둘러보기</a><button class="b-text" id="done" type="button">받았어요</button></div>
+    </div>
+    <div style="flex:1 1 520px;max-width:640px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-size:15px;font-weight:700">1층 안내</h2><span class="light">${esc(STORE.name)} Hongdae · 1F</span></div>
+      <div class="map" role="img" aria-label="1층 평면도: 입구를 들어와 바로 왼쪽에 픽업 데스크">
+        <div class="mw"></div><div class="mb l"></div><div class="mb r"></div>
+        <div class="men"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V6"/><path d="M6 12l6-6 6 6"/></svg><b>입구</b></div>
+        <div class="desk">픽업 데스크</div>
+        <span class="pin pulse"><i></i></span>
+        <svg class="path" width="140" height="70" viewBox="0 0 140 70" fill="none" aria-hidden="true"><path d="M100 64 C 100 30, 60 20, 10 30" stroke="#1098d1" stroke-width="2" stroke-dasharray="5 6" stroke-linecap="round"/></svg>
+        <span class="light" style="position:absolute;left:72px;top:72px">1F</span>
+      </div>
+      <p style="margin:0;font-size:13px;color:var(--mute)">입구로 들어와 바로 왼쪽이에요. </p>
+    </div>
+  </div>`;
+  $('#done').onclick = () => { S.order = null; save(); renderPickup(); };
+}
+
+setStatus();
+route();
+
+/* ================================================================
+   BLE 인식 연결부 — 태그·모듈 코드에서 아래 함수만 부르면 화면이 바로 바뀝니다.
+   태그 ID는 PRODUCTS의 id(예: 'A7-32F1')와 같게 맞춰 주세요.
+
+   EGON.setDetected('A7-32F1', true)          // 한 벌 인식 / 해제
+   EGON.setDetectedMany({ 'A7-32F1': true, 'C4-77A0': false })
+   EGON.setHangerDetected('HG-01', ['A7-32F1'])  // 이 행거에서 지금 보이는 태그 목록 (나머지는 감지 안 됨)
+   EGON.setScanning(true | false)             // 스캔 중 표시
+   EGON.onChange(fn)                           // 인식 상태가 바뀔 때마다 fn(products) 호출
+   ================================================================ */
+const listeners = [];
+const refresh = () => {
+  listeners.forEach(fn => { try { fn(PRODUCTS.map(p => ({ id: p.id, on: p.on }))); } catch (e) {} });
+  const h = location.hash;
+  if (/^#rail-\d$/.test(h) || h === '' || h === '#') {
+    const rail = $('#rail'), keep = rail ? rail.scrollLeft : 0;
+    renderRail(+(h.match(/\d/) || [1])[0] - 1);
+    const r2 = $('#rail'); if (r2) requestAnimationFrame(() => { r2.scrollLeft = keep; });
+  } else if (h === '#lookbook') { renderLookbook();
+  } else if (/^#product-/.test(h)) {
+    const p = fromSlug(h.slice(9)); if (p) {
+      const chip = document.querySelector('.chip'), lit = p.on && !S.scanning, hg = hangerOf(p.id);
+      if (chip) chip.innerHTML = `<i style="background:${lit ? 'var(--blue)' : '#9a9a9a'}"></i>${lit ? '인식됨' : '감지 안 됨'} · 행거 ${hg.id} 앞`;
+      const dot = document.querySelector('.big-c i'); if (dot) { dot.style.background = lit ? 'var(--blue)' : '#6f767c'; dot.style.boxShadow = lit ? '0 0 6px 1px rgba(16,152,209,.7)' : 'none'; }
+    }
+  }
+};
+window.EGON = {
+  products: PRODUCTS, hangers: HANGERS,
+  setDetected(id, on) { const p = byId(id); if (!p || p.on === !!on) return false; p.on = !!on; refresh(); return true; },
+  setDetectedMany(map) { let c = false; for (const id in map) { const p = byId(id); if (p && p.on !== !!map[id]) { p.on = !!map[id]; c = true; } } if (c) refresh(); return c; },
+  setHangerDetected(hangerId, ids) { const h = HANGERS.find(x => x.id === hangerId); if (!h) return false; const set = new Set(ids); const m = {}; h.items.forEach(id => m[id] = set.has(id)); return this.setDetectedMany(m); },
+  setScanning(v) { S.scanning = !!v; setStatus(); refresh(); },
+  onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
+};
+/* ================= 운영 데이터 (Supabase) ================= */
+let SETTINGS = { rssi_threshold: -100, online_seconds: 6 };
+const orderError = e => /rate_limited/.test(e.message) ? '잠시 후 다시 시도해 주세요.' : /invalid_size/.test(e.message) ? '이 사이즈는 지금 요청할 수 없어요.' : '요청하지 못했어요. 직원에게 말씀해 주세요.';
+function showToast(msg) {
+  let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.style.cssText = 'position:fixed;left:50%;bottom:32px;transform:translateX(-50%);background:#111;color:#fff;padding:14px 22px;font-size:14px;z-index:50;max-width:90vw'; document.body.appendChild(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 3200);
+}
+function fromRow(r) {
+  const cat = String(r.category || '');
+  return {
+    id: r.id, name: r.name, price: r.price || null, color: r.color || '', colorHex: COLOR_HEX[r.color] || '#8a8a8a',
+    brand: r.brand && r.brand !== 'POSTIC STUDIO' ? r.brand : '', material: r.material || '—', gate: '—',
+    img: CUTOUTS[r.id] || r.image_url || '', hook: true, on: false, sizes: r.sizes || {},
+    type: /하의|bottom|pants|팬츠|바지|스커트|skirt/i.test(cat) ? 'bottom' : 'top',
+    hanger: r.hanger || 'HG-01', order: r.sort || 0, major: r.major, minor: r.minor
+  };
+}
+function applyProducts(rows) {
+  const prev = {}; PRODUCTS.forEach(p => prev[p.id] = p);
+  const list = rows.map(fromRow).sort((a, b) => String(a.hanger).localeCompare(String(b.hanger)) || a.order - b.order);
+  list.forEach(p => { if (prev[p.id]) { p.on = prev[p.id].on; p.gate = prev[p.id].gate; } });
+  PRODUCTS.length = 0; PRODUCTS.push(...list);
+  const ids = [...new Set(list.map(p => p.hanger))].sort();
+  HANGERS.length = 0; ids.forEach(id => HANGERS.push({ id, gate: HANGER_META[id] || '—', items: list.filter(p => p.hanger === id).map(p => p.id) }));
+  if (!HANGERS.length) HANGERS.push({ id: 'HG-01', gate: '—', items: [] });
+}
+function applyPresence(rows) {
+  const now = Date.now(), win = (SETTINGS.online_seconds || 6) * 1000, th = SETTINGS.rssi_threshold ?? -100;
+  const live = {}; rows.forEach(t => { if (now - new Date(t.last_seen).getTime() <= win && (t.rssi == null || t.rssi >= th)) live[t.major + '-' + t.minor] = t; });
+  const map = {}; let changed = false;
+  PRODUCTS.forEach(p => { const t = live[p.major + '-' + p.minor]; map[p.id] = !!t; if (t && t.gateway && p.gate !== t.gateway) { p.gate = t.gateway; changed = true; } });
+  HANGERS.forEach(h => { const g = h.items.map(byId).find(p => p.gate && p.gate !== '—'); if (g) h.gate = g.gate; });
+  return window.EGON.setDetectedMany(map) || changed;
+}
+async function syncOrders() {
+  const ids = [S.fitting && S.fitting.orderId, S.order && S.order.orderId].filter(Boolean);
+  if (!ids.length) return;
+  const { data } = await SB.from('orders').select('id,status,pickup_code,created_at,type').in('id', ids);
+  let dirty = false;
+  (data || []).forEach(o => {
+    if (S.order && S.order.orderId === o.id && S.order.status !== o.status) { S.order.status = o.status; S.order.no = o.pickup_code; dirty = true; }
+    if (S.fitting && S.fitting.orderId === o.id) {
+      if (o.status === 'done') { S.fitting = null; dirty = true; return; }
+      S.fitting.status = o.status; S.fitting.created = o.created_at;
+    }
+  });
+  if (S.fitting && S.fitting.created) {
+    const since = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+    const { count } = await SB.from('orders').select('id', { count: 'exact', head: true }).eq('type', 'fitting').eq('status', 'preparing').gte('created_at', since).lt('created_at', S.fitting.created);
+    const pos = S.fitting.status === 'preparing' ? (count || 0) + 1 : 1;
+    if (pos !== S.fitting.pos) { S.fitting.pos = pos; dirty = true; }
+  }
+  if (dirty) { save(); const h = location.hash; if (h === '#fitting') renderFitting(); else if (h === '#pickup') renderPickup(); else if (h === '#lookbook') renderLookbook(); }
+}
+async function start() {
+  if (!window.supabase) { LIVE.error = 'lib'; return; }
+  SB = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, { auth: { persistSession: false } });
+  const [{ data: rows, error }, { data: st }] = await Promise.all([
+    SB.from('products').select('id,name,brand,price,color,material,category,image_url,sizes,hanger,sort,major,minor,status').eq('status', 'active').order('sort'),
+    SB.from('settings').select('rssi_threshold,online_seconds').eq('id', 1).maybeSingle()
+  ]);
+  if (error || !rows) { LIVE.error = 'load'; showToast('매장 데이터를 불러오지 못해 예시 화면을 보여드려요.'); return; }
+  if (st) SETTINGS = st;
+  LIVE.ok = true;
+  applyProducts(rows);
+  const tick = async () => {
+    const { data } = await SB.from('tag_presence').select('major,minor,rssi,last_seen,gateway');
+    if (data && applyPresence(data) === true && location.hash.startsWith('#rail')) {}
+  };
+  await tick(); refresh(); if (!/^#(fitting|buy-|pickup|lookbook)/.test(location.hash)) route();
+  setInterval(tick, CONFIG.pollMs);
+  setInterval(() => syncOrders(), 4000); syncOrders();
+  setInterval(async () => { const { data } = await SB.from('products').select('id,name,brand,price,color,material,category,image_url,sizes,hanger,sort,major,minor,status').eq('status', 'active').order('sort'); if (data && JSON.stringify(data) !== JSON.stringify(start._last)) { start._last = data; applyProducts(data); await tick(); refresh(); } }, 30000);
+  start._last = rows;
+  try { SB.rpc('track_event', { p_device: DEVICE, p_type: 'view_home', p_product: null }); } catch (e) {}
+}
+function renderAdmin() {
+  $('#app').innerHTML = `<div class="wrap" style="align-items:center;justify-content:center;text-align:center"><div style="max-width:620px">
+    <span class="light">Staff</span><h1 class="h1">직원용 상품 관리</h1>
+    <p class="p">상품 사진과 정보는 직원용 대시보드에서 바꾸면 이 사이트에 자동으로 반영돼요.</p>
+    <div style="margin-top:28px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><a class="b-black" href="${CONFIG.staffDashboard}">직원용 대시보드 열기</a><a class="b-line" href="#rail-1">행거로 돌아가기</a></div>
+  </div></div>`;
+}
+start();
+}
+</script>
+
+</body>
+</html>
