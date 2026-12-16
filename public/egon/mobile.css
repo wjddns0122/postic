@@ -32,7 +32,9 @@
   [style*="margin-top:72px"]{margin-top:36px !important}
   [style*="gap:72px"]{gap:28px !important}
   [style*="padding:28px 56px 0"]{padding:16px 16px 0 !important}
-  .b-black,.b-line,.b-soft{height:52px;padding:0 16px;flex:1 1 0;font-size:14px}
+  /* 버튼 글자가 두 줄로 깨지지 않게: 좁으면 한 줄에 하나씩 꽉 차게 */
+  .b-black,.b-line,.b-soft{height:52px;padding:0 16px;flex:1 1 140px;font-size:14px;white-space:nowrap}
+  [style*="height:560px"]{height:320px !important}
   [style*="height:58px;font-size:17px"]{height:52px !important;font-size:15px !important;flex:1 1 100%}
 
   /* 레일: 행거 하나 = 화면 하나, 옷 3벌이 겹치지 않게 */
@@ -95,4 +97,24 @@
   .fig figcaption{left:16px;bottom:16px}
   .srow{min-height:76px;gap:12px}
   .sthumb{flex-basis:64px;height:56px}
+}
+
+/* 폰: 카탈로그 · 기록 · 추천 · 룩북 */
+@media (max-width:600px){
+  .cat-h{padding:16px 16px 0;gap:12px}
+  .cat-h>*{width:100%}
+  .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip2{flex:none;height:34px;padding:0 12px}
+  .cat{padding:16px 16px 32px;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}
+  .pc-live{left:8px;top:8px;height:22px;padding:0 8px;font-size:10px}
+  .pc-sold{right:8px;bottom:8px;height:22px;font-size:10px}
+  .pc-n{font-size:13px;margin-top:8px}.pc-p{font-size:13px}.pc-m{font-size:11px}
+  .sec{padding:4px 16px 32px}
+  .recs{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
+  .row.hist{min-height:76px;gap:12px}
+  .hist-b b{font-size:14px}
+  .lb-hero{height:360px}
+  .lb-tile{height:200px}
+  .lb-hero figcaption,.lb-tile figcaption{left:14px;bottom:12px}
 }
