@@ -4,7 +4,10 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { buildFeed, type FeedRow } from "../_shared/inventory.ts";
 import { loadInventoryInput } from "../_shared/inventory-load.ts";
-import { type DbRow, type LedgerFields, ownerCells, planSync, restoreNote, toCells } from "../_shared/ledger.ts";
+import { COL, type DbRow, type LedgerFields, ownerCells, planSync, restoreNote, toCells } from "../_shared/ledger.ts";
+
+/** 재고 탭 배치 버전. 3 = 원장 + U열 행거 (2026-12-17). 올리면 다음 동기화가 DB 기준으로 탭을 다시 쓴다 */
+const LAYOUT = 3;
 import { pages } from "../_shared/pages.ts";
 import { buildSales, kstMonthStart, SALES_LIMIT, type SaleOrder } from "../_shared/sales.ts";
 import {
@@ -17,6 +20,7 @@ import {
   ledgerDeleteRowsRequests,
   ledgerLayoutRequests,
   ledgerSystemRequest,
+  LEDGER_WIDTH,
   SALES_TAB,
   salesTabRequests,
   setupRequests,
@@ -117,7 +121,7 @@ function systemCells(feed: Map<string, FeedRow>, productId: string | undefined, 
 async function sameRows(token: string, id: string, sheetId: number, expected: { name: string[]; code: string[] }) {
   const [names, codes] = await valuesByFilter(token, id, [
     { sheetId, startRowIndex: 2, startColumnIndex: 5, endColumnIndex: 6 },
-    { sheetId, startRowIndex: 2, startColumnIndex: 20, endColumnIndex: 21 },
+    { sheetId, startRowIndex: 2, startColumnIndex: COL.code, endColumnIndex: COL.code + 1 },
   ]);
   const norm = (rows: unknown[][], n: number) => {
     const out = Array.from({ length: n }, (_, i) => String(rows[i]?.[0] ?? "").trim());
@@ -177,7 +181,7 @@ export async function runSync(sb: SupabaseClient, opts: { force?: boolean } = {}
     const fullRow = (r: LedgerRow, alert = "") => [...toCells(r.fields), r.sku_id, ...systemCells(feed, keyOf(r), alert)];
 
     // ── 처음(또는 탭을 새로 만든 뒤): 원장 배치로 통째로 쓰고 스냅샷을 DB 값으로 시작
-    if (layout < 2) {
+    if (layout < LAYOUT) {
       const old = await protectedRangeIds(token, l.spreadsheet_id, ids.inventory);
       const requests = [
         ...ledgerLayoutRequests({
@@ -192,13 +196,13 @@ export async function runSync(sb: SupabaseClient, opts: { force?: boolean } = {}
       ];
       await batchUpdate(token, l.spreadsheet_id, requests);
       await rpc(sb, "gs_save_rows", { p: Object.fromEntries(ledger.rows.map((r) => [r.sku_id, r.fields])) });
-      await rpc(sb, "gs_set_layout", { p_layout: 2 });
+      await rpc(sb, "gs_set_layout", { p_layout: LAYOUT });
       await finish({ ...patch, last_synced_at: now.toISOString(), inventory_rows: ledger.rows.length + 2, sales_rows: sales.count, error: null });
       return { ok: true };
     }
 
     // ── 평소: 시트를 읽어 할 일 계산
-    const [values] = await valuesByFilter(token, l.spreadsheet_id, [{ sheetId: ids.inventory, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: 24 }]);
+    const [values] = await valuesByFilter(token, l.spreadsheet_id, [{ sheetId: ids.inventory, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: LEDGER_WIDTH }]);
     const header = values[0] ?? [];
     const rows = values.slice(1);
     const plan = planSync({ header, rows, snapshot: ledger.snapshot, db: dbRows, archived: ledger.archived }, newProductId);
@@ -214,7 +218,7 @@ export async function runSync(sb: SupabaseClient, opts: { force?: boolean } = {}
 
     const expected = {
       name: rows.map((r) => String(r[5] ?? "").trim()),
-      code: rows.map((r) => String(r[20] ?? "").trim()),
+      code: rows.map((r) => String(r[COL.code] ?? "").trim()),
     };
 
     // 새 상품 코드를 먼저 시트에 쓴다: 반영이 중간에 실패해도 다음 차례에 같은 코드로 다시 만들어 중복이 안 생긴다
@@ -225,7 +229,7 @@ export async function runSync(sb: SupabaseClient, opts: { force?: boolean } = {}
       }
       await batchUpdate(token, l.spreadsheet_id, ledgerCellRequests({
         sheetId: ids.inventory,
-        cells: plan.creates.map((c) => ({ row: c.row, col: 20, value: c.sku_id })),
+        cells: plan.creates.map((c) => ({ row: c.row, col: COL.code, value: c.sku_id })),
       }));
       for (const c of plan.creates) expected.code[c.row] = c.sku_id;
     }
@@ -305,4 +309,4 @@ export async function runSync(sb: SupabaseClient, opts: { force?: boolean } = {}
   }
 }
 
-const LEDGER_HINT = "No., 매입일자 … 판매채널, 재고, 상품코드, 매장, 마지막 감지, 알림";
+const LEDGER_HINT = "No., 매입일자 … 판매채널, 재고, 행거, 상품코드, 매장, 마지막 감지, 알림";

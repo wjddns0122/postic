@@ -668,6 +668,10 @@ export type Database = {
         Args: { p_hanger?: string; p_mac: string; p_move?: boolean; p_product: string }
         Returns: Json
       }
+      erp_delete_product: {
+        Args: { p_product: string }
+        Returns: Json
+      }
       erp_link_tag: {
         Args: {
           p_mac: string

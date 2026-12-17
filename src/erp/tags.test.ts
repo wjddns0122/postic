@@ -34,3 +34,15 @@ describe('hangers and MAC display', () => {
     expect(shortMac(null)).toBe('없음')
   })
 })
+
+describe('deleteNotice', () => {
+  it('says what happened to the garment', async () => {
+    const { deleteNotice } = await import('./model')
+    expect(deleteNotice('deleted', '트러커 자켓')).toBe('트러커 자켓을(를) ERP와 시트에서 지웠어요.')
+    expect(deleteNotice('archived', '트러커 자켓')).toBe('트러커 자켓은(는) 주문 기록이 있어서 보관(숨김)으로 바꿨어요. 시트에서도 빠져요.')
+  })
+  it('asks before deleting', async () => {
+    const { deleteQuestion } = await import('./model')
+    expect(deleteQuestion('트러커 자켓')).toContain('정말 삭제할까요?')
+  })
+})

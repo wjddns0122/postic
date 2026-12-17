@@ -5,6 +5,7 @@ import {
   type DbRow,
   type LedgerFields,
   parseDate,
+  parseHanger,
   parseMoney,
   parseStatus,
   planSync,
@@ -16,7 +17,7 @@ function fields(over: Partial<LedgerFields> = {}): LedgerFields {
   return {
     ledger_no: 1, purchased_on: '2026-12-01', location: '행거 A-1', brand: 'Levis', category: '자켓', name: '트러커 자켓',
     color: '블루', size: 'M', measurements: '어깨 48', condition_grade: 'A', selling_point: '70s', flaws: null,
-    material: '데님', care: null, cost: 30000, price: 89000, status: 'active', supplier: '도매', sales_channel: null, stock: 1,
+    material: '데님', care: null, cost: 30000, price: 89000, status: 'active', supplier: '도매', sales_channel: null, stock: 1, hanger: 'HG-01',
     ...over,
   }
 }
@@ -64,8 +65,8 @@ describe('parsers', () => {
     expect(toCells(fields())[16]).toBe('판매중')
     expect(toCells(fields({ stock: 0 }))[16]).toBe('판매완료')
     expect(toCells(fields({ status: 'hidden' }))[16]).toBe('숨김')
-    expect(toCells(fields()).length).toBe(20)
-    expect(LEDGER_HEADER.length).toBe(24)
+    expect(toCells(fields()).length).toBe(21) // A..U (U = 행거)
+    expect(LEDGER_HEADER.length).toBe(25)
   })
 })
 
@@ -302,5 +303,43 @@ describe('restoreNote', () => {
   })
   it('adds an ERP-made product quietly (it was never in the sheet)', () => {
     expect(restoreNote({}, 'NW-0001/FREE')).toBe('')
+  })
+})
+
+describe('hanger column (U)', () => {
+  it('sits right after stock, before the system columns', () => {
+    expect(LEDGER_HEADER.length).toBe(25)
+    expect(LEDGER_HEADER[19]).toBe('재고')
+    expect(LEDGER_HEADER[20]).toBe('행거')
+    expect(LEDGER_HEADER[21]).toBe('상품코드')
+    expect(toCells(fields({ hanger: 'HG-03' }))[20]).toBe('HG-03')
+  })
+  it('reads hangers written loosely', () => {
+    for (const v of ['HG-03', 'hg-3', 'HG3', '3', '03', 3, '행거 3', '행거3']) expect(parseHanger(v)).toBe('HG-03')
+    expect(parseHanger('')).toBeNull()
+    expect(parseHanger('A-1')).toBe('bad')
+    expect(parseHanger(0)).toBe('bad')
+  })
+  it('moves a garment to another hanger from the sheet', () => {
+    const p = plan([row(fields({ hanger: 'HG-02' }), 'AB-0001/M')], { 'AB-0001/M': fields() }, [db('AB-0001/M')])
+    expect(p.updates[0].changes).toEqual({ hanger: 'HG-02' })
+  })
+  it('pushes an ERP hanger change (tag registration) into the sheet', () => {
+    const p = plan([row(fields(), 'AB-0001/M')], { 'AB-0001/M': fields() }, [db('AB-0001/M', { hanger: 'HG-04' })])
+    expect(p.writes).toEqual([{ sku_id: 'AB-0001/M', changes: { hanger: 'HG-04' } }])
+  })
+  it('leaves the hanger alone when the cell is emptied, and flags a wrong value', () => {
+    const blank = toCells(fields()); blank[20] = ''
+    expect(plan([[...blank, 'AB-0001/M']], { 'AB-0001/M': fields() }, [db('AB-0001/M')]).updates).toEqual([])
+    const bad = toCells(fields()); bad[20] = 'A-1'
+    const p = plan([[...bad, 'AB-0001/M']], { 'AB-0001/M': fields() }, [db('AB-0001/M')])
+    expect(p.updates).toEqual([])
+    expect(p.alerts['AB-0001/M']).toContain('행거는 HG-01~HG-04처럼 적어 주세요')
+  })
+  it('puts new rows on HG-01 unless a hanger is given', () => {
+    const a = toCells(fields()); a[20] = ''
+    const b = toCells(fields()); b[20] = '2'
+    const p = plan([[...a, ''], [...b, '']], {}, [])
+    expect(p.creates.map((c) => c.fields.hanger)).toEqual(['HG-01', 'HG-02'])
   })
 })
