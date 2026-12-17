@@ -118,13 +118,15 @@ function systemCells(feed: Map<string, FeedRow>, productId: string | undefined, 
 }
 
 /** 시트에서 이름(F)·코드(U) 열만 다시 읽어 줄이 밀리지 않았는지 확인 */
-/** 시트를 다시 읽어 처음 읽은 상품명(F)·상품코드(V)와 다른 첫 칸 ('F7' 등). 같으면 null */
+/**
+ * 시트를 다시 읽어 처음 읽은 상품명(F)·상품코드(V)와 다른 첫 칸 ('F7' 등). 같으면 null.
+ * 처음 읽기와 똑같이 2행(제목)부터 원장 전체를 읽는다: 3행부터 한 열만 읽으면 구글이 맨 앞 빈 줄을 건너뛰어
+ * 한 줄씩 밀려 보이고, 첫 상품 줄이 빈 시트에서 매번 rows_moved로 멈췄다.
+ */
 async function rowsMovedAt(token: string, id: string, sheetId: number, expected: { name: string[]; code: string[] }) {
-  const [names, codes] = await valuesByFilter(token, id, [
-    { sheetId, startRowIndex: 2, startColumnIndex: 5, endColumnIndex: 6 },
-    { sheetId, startRowIndex: 2, startColumnIndex: COL.code, endColumnIndex: COL.code + 1 },
-  ]);
-  return rowsDiff(expected, names, codes);
+  const [values] = await valuesByFilter(token, id, [{ sheetId, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: LEDGER_WIDTH }]);
+  const rows = values.slice(1);
+  return rowsDiff(expected, rows.map((r) => [r[5]]), rows.map((r) => [r[COL.code]]));
 }
 
 export async function runSync(sb: SupabaseClient, opts: { force?: boolean } = {}): Promise<{ skipped?: string; ok?: true; error?: string }> {
