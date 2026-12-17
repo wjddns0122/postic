@@ -83,32 +83,31 @@ begin
   j := public.gs_load_ledger();
   assert (j->'snapshot'->'ZL-0001/M'->>'price')::int = 1 and not (j->'snapshot' ? 'ZL-0001/L'), format('snapshot replaced: %s', j->'snapshot');
 
-  -- ERP 잠금: 시트가 연결돼 있으면 직원 수정은 막고, 사진·주문 취소는 연다
+  -- 양방향 (2026-12-17): 시트가 연결돼 있어도 직원이 ERP에서 상품·재고를 고칠 수 있다 (동기화가 시트로 옮긴다)
   perform public.gs_save_link(o, jsonb_build_object('google_sub', 'sub-1', 'google_email', 'o@example.com', 'spreadsheet_id', 'sheet-1',
     'spreadsheet_url', 'https://docs.google.com/spreadsheets/d/sheet-1', 'inventory_sheet_id', 11, 'sales_sheet_id', 22, 'refresh_token', 'tok'));
   update public.products set status = 'active' where id = 'ZL-0001';
   perform pg_temp.as_user(m);
-  perform pg_temp.expect_error($q$select public.erp_save_product('{"id": "ZL-0001", "price": 1000}')$q$, 'sheet_managed');
-  perform pg_temp.expect_error($q$select public.erp_save_product('{"name": "새 옷", "price": 1000}')$q$, 'sheet_managed');
+  perform public.erp_save_product('{"id": "ZL-0001", "price": 1000}');
+  assert (select price from public.products where id = 'ZL-0001') = 1000, 'price edit allowed while linked';
+  perform public.erp_save_product('{"name": "새 옷", "price": 1000}');
+  assert exists (select 1 from public.products where name = '새 옷'), 'new product allowed while linked';
   perform public.erp_save_product('{"id": "ZL-0001", "image_url": "https://example.com/a.jpg"}');
   assert (select image_url from public.products where id = 'ZL-0001') = 'https://example.com/a.jpg', 'photo edit allowed';
-  perform pg_temp.expect_error($q$select public.erp_receive_stock('ZL-0001/L', 1)$q$, 'sheet_managed');
-  perform pg_temp.expect_error($q$select public.erp_adjust_stock('ZL-0001/L', 5)$q$, 'sheet_managed');
-  perform pg_temp.expect_error($q$select public.erp_save_sku('ZL-0001', 'XL')$q$, 'sheet_managed');
+  perform public.erp_receive_stock('ZL-0001/L', 1);
+  assert (select on_hand from public.stock where sku_id = 'ZL-0001/L') = 2, 'receive allowed while linked';
+  perform public.erp_adjust_stock('ZL-0001/L', 5);
+  assert (select on_hand from public.stock where sku_id = 'ZL-0001/L') = 5, 'adjust allowed while linked';
+  perform public.erp_save_sku('ZL-0001', 'XL');
+  assert exists (select 1 from public.skus where id = 'ZL-0001/XL'), 'new size allowed while linked';
+  assert not exists (select 1 from pg_trigger where tgname = 'guard_sheet'), 'no sheet lock triggers left';
 
-  -- 손님 주문 -> 매니저 취소: 재고가 돌아온다 (잠금과 무관)
+  -- 손님 주문 -> 매니저 취소: 재고가 돌아온다
   perform pg_temp.as_anon();
   ord := public.place_order('dev-test-0007', 'ZL-0001', 'L', 'purchase', '카드');
   perform pg_temp.as_user(m);
   perform public.erp_order_action(ord.id, 'cancel', '테스트');
-  assert exists (select 1 from public.inventory_movements where order_id = ord.id and reason = 'return'), 'cancel returns stock under the lock';
-
-  -- 연결이 끊기면(다시 연결 필요) 잠금이 풀린다
-  perform pg_temp.as_admin();
-  perform public.gs_finish_sync('{"status": "needs_reconnect", "error": "invalid_grant"}');
-  perform pg_temp.as_user(m);
-  perform public.erp_save_product('{"id": "ZL-0001", "price": 1000}');
-  assert (select price from public.products where id = 'ZL-0001') = 1000, 'unlocked when the link needs reconnect';
+  assert exists (select 1 from public.inventory_movements where order_id = ord.id and reason = 'return'), 'cancel returns stock';
 
   -- 보관
   perform pg_temp.as_admin();

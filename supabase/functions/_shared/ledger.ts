@@ -248,6 +248,7 @@ export function planSync(input: PlanInput, newId: () => string): Plan {
     const writes: Partial<LedgerFields> = {}
     const notes: string[] = []
     const errs = errsFor(true)
+    const crossed: string[] = [] // 시트와 ERP가 같은 칸을 같이 고침 -> ERP가 이긴다
 
     for (const c of SIMPLE) {
       const v = parsed[c.key]
@@ -257,8 +258,13 @@ export function planSync(input: PlanInput, newId: () => string): Plan {
         continue
       }
       if (same(v, d.fields[c.key])) continue // 시트와 DB가 이미 같으면 할 일 없음
-      if (!same(v, s[c.key])) (changes as Record<string, unknown>)[c.key] = v
-      else (writes as Record<string, unknown>)[c.key] = d.fields[c.key]
+      const sheetMoved = !same(v, s[c.key])
+      const dbMoved = !same(d.fields[c.key], s[c.key])
+      if (sheetMoved && !dbMoved) (changes as Record<string, unknown>)[c.key] = v
+      else {
+        ;(writes as Record<string, unknown>)[c.key] = d.fields[c.key]
+        if (sheetMoved) crossed.push(LEDGER_HEADER[c.col])
+      }
     }
 
     // 판매상태·재고
@@ -283,7 +289,11 @@ export function planSync(input: PlanInput, newId: () => string): Plan {
       }
       if (stockOk && stockIn !== s.stock) stock = stockIn as number
       const dbMoved = d.fields.stock !== s.stock
-      if (status !== s.status && status !== d.fields.status) changes.status = status
+      const statusCrossed = status !== s.status && d.fields.status !== s.status && status !== d.fields.status
+      if (statusCrossed) {
+        writes.status = d.fields.status
+        crossed.push(LEDGER_HEADER[COL.status])
+      } else if (status !== s.status && status !== d.fields.status) changes.status = status
       if (stock === d.fields.stock) {
         // 시트가 이미 DB와 같은 재고 (앞 차례에 반영됨) -> 할 일 없음
       } else if (dbMoved) {
@@ -292,6 +302,7 @@ export function planSync(input: PlanInput, newId: () => string): Plan {
       } else if (stock !== s.stock) changes.stock = stock
       if (!changes.status && status !== d.fields.status && d.fields.status !== s.status) writes.status = d.fields.status
     }
+    if (crossed.length) notes.unshift(`⚠ ERP에서 방금 바뀌어서 시트의 ${crossed.join('·')} 수정은 반영하지 않았어요`)
 
     // 같은 상품의 다른 줄이 이번에 이미 바꾼 상품 단위 칸은 위 줄을 따른다
     const done = touched.get(d.product_id) ?? new Set<string>()
@@ -341,4 +352,9 @@ export function ownerCells(
     for (const col of [...cols].sort((a, b) => a - b)) out.push({ row, col, value: cells[col] === '' ? null : cells[col] })
   }
   return out
+}
+
+/** 시트에 없는 DB 줄을 맨 아래에 붙일 때의 알림. 시트에 있던 줄(스냅샷 있음)이면 지운 줄, 아니면 ERP에서 새로 만든 상품 */
+export function restoreNote(snapshot: Snapshot, sku: string): string {
+  return snapshot[sku] ? '지운 줄을 되살렸어요. 없애려면 판매상태를 보관으로 바꿔 주세요' : ''
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { errorMessage, googleReturnMessage, googleSheetView, sheetLocked, type GoogleSheetStatus } from './model'
+import { errorMessage, googleReturnMessage, googleSheetView, sheetLinked, type GoogleSheetStatus } from './model'
 
 const NOW = new Date('2026-12-15T10:00:00Z')
 const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString()
@@ -73,15 +73,11 @@ describe('googleReturnMessage', () => {
   })
 })
 
-describe('sheetLocked', () => {
-  it('locks ERP product and stock edits only while a healthy sheet link exists', () => {
-    expect(sheetLocked(linked())).toBe(true)
-    expect(sheetLocked(linked({ status: 'needs_reconnect' }))).toBe(false)
-    expect(sheetLocked({ connected: false })).toBe(false)
-    expect(sheetLocked(null)).toBe(false)
-  })
-
-  it('explains the lock when the server refuses an edit', () => {
-    expect(errorMessage('sheet_managed')).toBe('구글시트에서 관리 중이에요. 시트에서 고쳐 주세요.')
+describe('sheetLinked', () => {
+  it('is on only while a healthy sheet link exists (ERP edits stay open either way)', () => {
+    expect(sheetLinked(linked())).toBe(true)
+    expect(sheetLinked(linked({ status: 'needs_reconnect' }))).toBe(false)
+    expect(sheetLinked({ connected: false })).toBe(false)
+    expect(sheetLinked(null)).toBe(false)
   })
 })

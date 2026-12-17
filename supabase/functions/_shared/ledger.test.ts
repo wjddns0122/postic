@@ -8,6 +8,7 @@ import {
   parseMoney,
   parseStatus,
   planSync,
+  restoreNote,
   toCells,
 } from './ledger.ts'
 
@@ -241,6 +242,44 @@ describe('planSync: DB-side changes and conflicts', () => {
   })
 })
 
+describe('planSync: two-way editing (ERP edits too)', () => {
+  it('pushes an ERP edit of a product field into the sheet', () => {
+    const p = plan([row(fields(), 'AB-0001/M')], { 'AB-0001/M': fields() }, [db('AB-0001/M', { name: '데님 트러커', price: 79000 })])
+    expect(p.updates).toEqual([])
+    expect(p.writes).toEqual([{ sku_id: 'AB-0001/M', changes: { name: '데님 트러커', price: 79000 } }])
+    expect(p.alerts).toEqual({})
+  })
+
+  it('pushes an ERP status change (hide) into the sheet', () => {
+    const p = plan([row(fields(), 'AB-0001/M')], { 'AB-0001/M': fields() }, [db('AB-0001/M', { status: 'hidden' })])
+    expect(p.updates).toEqual([])
+    expect(p.writes).toEqual([{ sku_id: 'AB-0001/M', changes: { status: 'hidden' } }])
+  })
+
+  it('lets the ERP win when both sides changed the same cell, and says so on the row', () => {
+    const p = plan([row(fields({ price: 95000 }), 'AB-0001/M')], { 'AB-0001/M': fields() }, [db('AB-0001/M', { price: 79000 })])
+    expect(p.updates).toEqual([])
+    expect(p.writes).toEqual([{ sku_id: 'AB-0001/M', changes: { price: 79000 } }])
+    expect(p.alerts['AB-0001/M']).toBe('⚠ ERP에서 방금 바뀌어서 시트의 판매가 수정은 반영하지 않았어요')
+  })
+
+  it('still merges different cells edited on each side', () => {
+    const p = plan([row(fields({ price: 95000 }), 'AB-0001/M')], { 'AB-0001/M': fields() }, [db('AB-0001/M', { name: '데님 트러커' })])
+    expect(p.updates[0].changes).toEqual({ price: 95000 })
+    expect(p.writes).toEqual([{ sku_id: 'AB-0001/M', changes: { name: '데님 트러커' } }])
+    expect(p.alerts).toEqual({})
+  })
+
+  it('lets the ERP status win over a crossing sheet state edit', () => {
+    const cells = toCells(fields())
+    cells[16] = '숨김'
+    const p = plan([[...cells, 'AB-0001/M']], { 'AB-0001/M': fields() }, [db('AB-0001/M', { status: 'archived' })])
+    expect(p.updates).toEqual([])
+    expect(p.writes).toEqual([{ sku_id: 'AB-0001/M', changes: { status: 'archived' } }])
+    expect(p.alerts['AB-0001/M']).toBe('⚠ ERP에서 방금 바뀌어서 시트의 판매상태 수정은 반영하지 않았어요')
+  })
+})
+
 describe('ownerCells', () => {
   it('turns DB-side changes into cell writes, state and stock together', () => {
     const cur = new Map([['AB-0001/M', fields({ stock: 0, flaws: null })]])
@@ -254,5 +293,14 @@ describe('ownerCells', () => {
 
   it('skips rows it cannot place', () => {
     expect(ownerCells([{ sku_id: 'ZZ-0001/M', changes: { price: 1 } }], {}, new Map())).toEqual([])
+  })
+})
+
+describe('restoreNote', () => {
+  it('says a row was brought back only when the sheet once had it', () => {
+    expect(restoreNote({ 'AB-0001/M': fields() }, 'AB-0001/M')).toBe('지운 줄을 되살렸어요. 없애려면 판매상태를 보관으로 바꿔 주세요')
+  })
+  it('adds an ERP-made product quietly (it was never in the sheet)', () => {
+    expect(restoreNote({}, 'NW-0001/FREE')).toBe('')
   })
 })
