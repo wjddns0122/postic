@@ -664,6 +664,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      erp_assign_tag: {
+        Args: { p_hanger?: string; p_mac: string; p_move?: boolean; p_product: string }
+        Returns: Json
+      }
       erp_link_tag: {
         Args: {
           p_mac: string
@@ -845,6 +849,10 @@ export type Database = {
           role: string
           user_id: string
         }[]
+      }
+      erp_tag_nearby: {
+        Args: { p_min_rssi?: number; p_seconds?: number }
+        Returns: { hanger: string | null; mac: string; product_id: string | null; product_name: string | null; rssi: number; seen_at: string }[]
       }
       erp_tag_activity: {
         Args: { p_from: string; p_rssi_threshold?: number; p_to: string }

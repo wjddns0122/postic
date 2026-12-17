@@ -281,3 +281,29 @@ export function googleReturnMessage(q: URLSearchParams): { tone: 'ok' | 'bad'; t
 export function sheetLinked(s: GoogleSheetStatus | null): boolean {
   return s !== null && s.connected && s.status === 'ok'
 }
+
+/* ---------- 태그 등록 (태그·게이트 화면) ---------- */
+export const HANGER_IDS = ['HG-01', 'HG-02', 'HG-03', 'HG-04'] as const
+
+/** erp_tag_nearby 한 줄: 게이트 가까이 잡힌 태그 (등록된 태그면 어느 옷인지) */
+export type NearbyTag = { mac: string; rssi: number; seen_at: string; product_id: string | null; product_name: string | null; hanger: string | null }
+
+export type TagPick =
+  | { kind: 'none' }
+  | { kind: 'new'; mac: string; rssi: number; crowded: boolean }
+  | { kind: 'self'; mac: string; rssi: number }
+  | { kind: 'other'; mac: string; rssi: number; productId: string; productName: string; hanger: string | null; crowded: boolean }
+
+/** 가장 가까운(신호 센) 태그 하나. 두 번째가 6dB 안이면 '하나만 대 주세요'(crowded) */
+export function pickTag(rows: NearbyTag[], productId: string): TagPick {
+  const sorted = [...rows].sort((a, b) => b.rssi - a.rssi)
+  const top = sorted[0]
+  if (!top) return { kind: 'none' }
+  const crowded = sorted.length > 1 && top.rssi - sorted[1].rssi < 6
+  if (!top.product_id) return { kind: 'new', mac: top.mac, rssi: top.rssi, crowded }
+  if (top.product_id === productId) return { kind: 'self', mac: top.mac, rssi: top.rssi }
+  return { kind: 'other', mac: top.mac, rssi: top.rssi, productId: top.product_id, productName: top.product_name ?? top.product_id, hanger: top.hanger, crowded }
+}
+
+/** MAC 끝 네 자리 (태그 뒷면 스티커와 맞춰 보기 쉽게) */
+export const shortMac = (mac: string | null) => (mac ? `…${mac.slice(-4, -2)}:${mac.slice(-2)}` : '없음')

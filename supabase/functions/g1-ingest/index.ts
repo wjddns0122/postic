@@ -1,6 +1,7 @@
 // Minew G1 gateway -> tag_presence. Auth: ?key=<INGEST_KEY> (G1 can't send custom headers reliably).
 // 배포: supabase functions deploy g1-ingest --no-verify-jwt --project-ref hnnsiqgiibqgiyskdxyj
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { normMac, unknownSightings } from "../_shared/sightings.ts";
 
 const KEY = Deno.env.get("INGEST_KEY") ?? "postic";
 const PREFIX = "504F53544943"; // "POSTIC"
@@ -15,7 +16,6 @@ const sb = createClient(
 );
 
 // products.mac -> major/minor. iBeacon이 아닌 패킷(Eddystone 등)도 MAC으로 인식한다.
-const normMac = (m: unknown) => String(m ?? "").replace(/[^0-9a-f]/gi, "").toUpperCase();
 let macMap = new Map<string, { major: number; minor: number }>();
 let macAt = 0;
 async function loadMacs() {
@@ -115,6 +115,12 @@ Deno.serve(async (req) => {
   }
 
   const now = new Date().toISOString();
+  // ERP 태그 등록용: 등록 안 된 태그(MAC)도 남긴다. 실패해도 감지 기록은 계속한다
+  const seen = unknownSightings(list, new Set(macs.keys()));
+  if (seen.length) {
+    const { error } = await sb.from("tag_sightings").upsert(seen.map((s) => ({ ...s, gateway: gateway ?? null, last_seen: now })));
+    if (error) console.error("tag_sightings", error.message);
+  }
   const rows = [...best.values()].map((r) => ({ ...r, gateway: r.gateway ?? gateway ?? "GW-01", last_seen: now }));
   if (rows.length) {
     const { error } = await sb.from("tag_presence").upsert(rows);
