@@ -25,7 +25,20 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offse
 @keyframes railIn{from{opacity:0}to{opacity:1}}
 .pulse{animation:pulse 1.6s ease-out infinite}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* 3D 행거 (rail3d.js). 캔버스는 투명 → 페이지 흰 배경 위에 봉·옷·벽 그림자만 */
+.r3box{position:relative;height:clamp(440px,62vh,660px);margin-top:0}
+.r3c{position:absolute;inset:0;width:100%;height:100%;display:block}
+.r3l{position:absolute;inset:0;pointer-events:none}
+.r3g{position:absolute;left:0;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;text-align:center;text-decoration:none;color:var(--ink);pointer-events:auto}
+.r3g b{font-size:14px;font-weight:500;word-break:keep-all;line-height:1.35}
+.r3g .p{margin-top:2px;font-size:13px;color:var(--soft)}
+.r3g .s{margin-top:6px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500}
+.r3g .s i{width:6px;height:6px;border-radius:50%;background:var(--blue)}
+.r3g.off b,.r3g.off .s{color:#9a9a9a}.r3g.off .s i{background:#cfcfcf}
+.r3e{position:absolute;left:0;right:0;top:38%;text-align:center;color:#9a9a9a;font-size:15px;margin:0}
 </style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="/egon/rail3d.js"></script>
 </head>
 <body>
 
@@ -362,6 +375,11 @@ function garment(p, i) {
 function hangerPanel(h) {
   const items = h.items.map(byId);
   const on = S.scanning ? 0 : items.filter(p => p.on).length;
+  if (window.EGON3D && window.EGON3D.ok) return `<section class="panel" aria-label="행거 ${h.id}">
+    <div class="ptop light">${h.id} · ${h.gate}</div>
+    <div class="railbox r3box" data-h="${esc(h.id)}">${items.length ? '' : '<p class="r3e">이 행거에는 지금 걸린 옷이 없어요</p>'}</div>
+    <div class="pdet en light"><b>${on}/${items.length}</b> DETECTED</div>
+  </section>`;
   return `<section class="panel" aria-label="행거 ${h.id}">
     <div class="ptop light">${h.id} · ${h.gate}</div>
     <div class="railbox">
@@ -393,6 +411,16 @@ function renderRail(idx) {
     <span style="display:flex;align-items:center;gap:20px"><span class="en light" style="font-size:12px">Rail 01 — ${String(HANGERS.length).padStart(2, '0')} · ${total} pieces · live</span><a href="#admin" style="font-size:12px;color:var(--soft)">직원용 상품 관리</a></span>
   </footer>`;
   const rail = $('#rail'), panels = [...rail.querySelectorAll('.panel')];
+  if (window.EGON3D && window.EGON3D.ok) {
+    panels.forEach((pn, k) => {
+      const box = pn.querySelector('.r3box'), h = HANGERS[k]; if (!box || !h) return;
+      window.EGON3D.mount(box, h.id, h.items.map(byId).filter(Boolean).map(p => ({
+        id: p.id, nameHtml: esc(p.name), priceText: p.price ? won(p.price) : '', img: IMG(p.img), placeholder: !p.img, hook: !!p.hook,
+        lit: p.on && !S.scanning, state: S.scanning ? '찾는 중' : p.on ? '인식됨' : '감지 안 됨', href: '#product-' + slug(p.id)
+      })));
+    });
+    window.EGON3D.sweep(HANGERS.map(h => h.id));
+  }
   let cur = idx;
   const center = (i, smooth) => { const p = panels[i]; rail.scrollTo({ left: p.offsetLeft + p.offsetWidth / 2 - rail.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' }); };
   const paint = i => {
@@ -793,6 +821,7 @@ if (window.supabase) { $('#app').innerHTML = '<div class="wrap" style="align-ite
    EGON.onChange(fn)                           // 인식 상태가 바뀔 때마다 fn(products) 호출
    ================================================================ */
 const listeners = [];
+window.addEventListener('egon3d-ready', () => { if (window.EGON3D && window.EGON3D.ok && $('#rail')) refresh(); });   // 레일이 이미 그려졌을 때만 (데이터 로딩 중엔 X)
 const refresh = () => {
   listeners.forEach(fn => { try { fn(PRODUCTS.map(p => ({ id: p.id, on: p.on }))); } catch (e) {} });
   const h = location.hash;

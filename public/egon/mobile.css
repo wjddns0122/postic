@@ -126,3 +126,11 @@
   .lb-tile{height:200px}
   .lb-hero figcaption,.lb-tile figcaption{left:14px;bottom:12px}
 }
+
+/* 폰: 3D 행거 */
+@media (max-width:600px){
+  .r3box{height:min(124vw,66vh)}
+  .r3g b{font-size:12px}
+  .r3g .p{font-size:11px}
+  .r3g .s{font-size:11px;margin-top:4px}
+}

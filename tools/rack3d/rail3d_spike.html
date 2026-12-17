@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EGON HAUS · 3D 행거 시험</title>
+<style>
+html,body{margin:0;height:100%;background:#f3f1ee;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;color:#111;overflow:hidden}
+#stage{position:relative;width:100%;height:100%}
+canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.lab{position:absolute;transform:translateX(-50%);text-align:center;pointer-events:none;white-space:nowrap}
+.lab b{display:block;font-size:14px;font-weight:600}
+.lab span{display:block;font-size:13px;color:#555;margin-top:2px}
+.lab i{display:inline-flex;align-items:center;gap:6px;font-style:normal;font-size:12px;margin-top:6px;font-weight:500}
+.lab i::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c)}
+.lab.off b,.lab.off i,.lab.off span{color:#9a9a9a}
+.hud{position:absolute;left:24px;top:18px;font-size:12px;letter-spacing:.08em;color:#8a8580}
+.hud b{color:#111;font-size:22px;letter-spacing:0;display:block;margin-top:4px}
+@media (max-width:600px){.lab b{font-size:12px}.lab span{font-size:11px}.lab i{font-size:11px}}
+</style>
+</head>
+<body>
+<div id="stage"><div class="hud">NOW ON THE RAIL · 3D 시험<b>HG-01</b></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const CM = 0.01;
+// hanger: 'neck' = 사진에 옷걸이 없음(갈고리·목만 그림), 'own' = 사진에 옷걸이가 이미 있음(S고리만)
+const ITEMS = [
+  { name: '3버튼 테일러드 자켓', price: 129000, img: '/egon/images/p_jacket.webp', hanger: 'neck', on: true },
+  { name: '셀비지 코듀로이 초어 자켓', price: 89000, img: '/egon/images/p_cord.webp', hanger: 'neck', on: true },
+  { name: '울 벨티드 코트', img: '/egon/images/h_coat.webp', hanger: 'own', on: true },
+  { name: '후디드 파카', price: 59000, img: '/egon/images/p_parka.webp', hanger: 'neck', on: false },
+];
+
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;   // 사진·벽 색을 그대로 살림
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;   // radius로 가장자리를 부드럽게
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf3f1ee);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const ENV = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;   // 금속 반사에만 씀 (벽·옷에는 안 들어가게)
+
+// 조명: 밝은 흰 벽 + 왼쪽 앞 창문빛(그림자) + 약한 보조광
+scene.add(new THREE.HemisphereLight(0xffffff, 0xe6dfd4, 1.55));
+const sun = new THREE.DirectionalLight(0xf6f8ff, 2.4);
+sun.position.set(-1.3, 1.5, 1.8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -1.1, right: 1.1, top: 0.5, bottom: -1.4, near: 0.5, far: 5 });
+sun.shadow.radius = 7; sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.002;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xfff1df, 0.25); fill.position.set(1.4, 0.4, 1.4); scene.add(fill);
+
+// 벽 (봉 뒤 16cm)
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(10, 8), new THREE.MeshStandardMaterial({ color: 0xf6f3ee, roughness: 1 }));
+wall.position.set(0, -1, -0.16); wall.receiveShadow = true; scene.add(wall);
+
+const steel = new THREE.MeshPhysicalMaterial({ color: 0x9a9ea3, metalness: 1, roughness: 0.34, anisotropy: 0.6, envMap: ENV, envMapIntensity: 0.55 });   // 헤어라인 스테인리스
+const chrome = new THREE.MeshPhysicalMaterial({ color: 0xd6d7d9, metalness: 1, roughness: 0.15, envMap: ENV, envMapIntensity: 0.85 });
+const plastic = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0c, metalness: 0, roughness: 0.45, clearcoat: 0.25, clearcoatRoughness: 0.45, envMap: ENV, envMapIntensity: 0.5 });
+const mesh = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; return m; };
+
+// 봉 1.3m + 천장 와이어 + 끝 볼
+const BAR = 1.5;
+const tube = mesh(new THREE.CylinderGeometry(1.25 * CM, 1.25 * CM, BAR, 72), steel);
+tube.rotation.z = Math.PI / 2; scene.add(tube);
+for (const s of [-1, 1]) {
+  const x = s * (BAR / 2 - 3 * CM);
+  const w = mesh(new THREE.CylinderGeometry(0.07 * CM, 0.07 * CM, 3, 8), steel); w.position.set(x, 1.5, 0); scene.add(w);
+  const b = mesh(new THREE.SphereGeometry(0.55 * CM, 32, 16), steel); b.position.set(x, -1.7 * CM, 0); scene.add(b);
+}
+
+// S고리·옷걸이 갈고리 모양 (Blender 스크립트와 같은 좌표, cm)
+const arc = (cx, cy, r, a0, a1, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+const bez = (p0, p1, p2, p3, n = 30) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [u*u*u*p0[0] + 3*u*u*t*p1[0] + 3*u*t*t*p2[0] + t*t*t*p3[0], u*u*u*p0[1] + 3*u*u*t*p1[1] + 3*u*t*t*p2[1] + t*t*t*p3[1]]; });
+const top = arc(0, 0, 1.62, -38, 200), mid = bez(top[top.length - 1], [-1.75, -1.6], [1.05, -2.2], [1.05, -3.6]), bot = arc(0, -3.6, 1.05, 0, -215);
+const S_UV = [...top, ...mid.slice(1), ...bot.slice(1)];
+const TILT = 52 * Math.PI / 180;
+const S_BOT = -4.65;                      // S고리 아래 고리 맨 밑 (cm) = 흔들림 축
+const RH = 1.3, HOOK = [[0, -0.6], [0, 2.6], ...arc(-RH, 2.6, RH, 0, 180).slice(1), [-2 * RH, 1.9]];
+const NECK = { x: RH, y: (S_BOT + 0.52) - (2.6 + RH) };   // 갈고리 꼭대기가 S고리에 걸리는 위치 → 옷걸이 목
+
+function tubeFrom(pts2, r, mat, map) {
+  const pts = pts2.map(map);
+  return mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), pts.length * 2, r, 12, false), mat);
+}
+const sHook = () => tubeFrom(S_UV, 0.22 * CM, chrome, ([u, v]) => new THREE.Vector3(u * Math.cos(TILT) * CM, v * CM, u * Math.sin(TILT) * CM));
+function hangerNeck() {
+  const g = new THREE.Group();
+  g.add(tubeFrom(HOOK, 0.3 * CM, plastic, ([x, y]) => new THREE.Vector3(x * CM, y * CM, 0)));
+  const blk = mesh(new RoundedBoxGeometry(3.8 * CM, 2.2 * CM, 0.9 * CM, 3, 0.4 * CM), plastic); blk.position.set(0, -1.1 * CM, 0); g.add(blk);
+  return g;
+}
+
+const loader = new THREE.TextureLoader();
+function grayCopy(img) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d'); x.filter = 'grayscale(1)'; x.drawImage(img, 0, 0); x.filter = 'none';
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(240,237,232,.62)'; x.fillRect(0, 0, c.width, c.height);   // 벽색으로 흐리게 (불투명)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function keyWhite(img) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), a = d.data, W = c.width, H = c.height;
+  const white = i => a[i + 3] < 40 || (a[i] > 222 && a[i + 1] > 222 && a[i + 2] > 222);
+  const seen = new Uint8Array(W * H), q = [];
+  for (let X = 0; X < W; X++) q.push(X, (H - 1) * W + X);
+  for (let Y = 0; Y < H; Y++) q.push(Y * W, Y * W + W - 1);
+  while (q.length) {
+    const p = q.pop(); if (seen[p]) continue; seen[p] = 1;
+    const i = p * 4; if (!(a[i + 3] === 0 || white(i))) continue;
+    a[i + 3] = 0; const X = p % W, Y = (p / W) | 0;
+    if (X > 0) q.push(p - 1); if (X < W - 1) q.push(p + 1); if (Y > 0) q.push(p - W); if (Y < H - 1) q.push(p + W);
+  }
+  x.putImageData(d, 0, 0); return c;
+}
+async function garmentMesh(item) {
+  const raw = await loader.loadAsync(item.img);
+  const tex = new THREE.CanvasTexture(keyWhite(raw.image));
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const iw = tex.image.width, ih = tex.image.height;
+  let w = 46, h = w * ih / iw; if (h > 84) { h = 84; w = h * iw / ih; }   // 실제 옷 비율 (폭 최대 46cm, 길이 최대 84cm)
+  const geo = new THREE.PlaneGeometry(w * CM, h * CM, 40, 1);
+  const pos = geo.attributes.position;                                       // 옷이 몸통처럼 살짝 둥글게
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) / (w * CM / 2); pos.setZ(i, -0.045 * x * x); }
+  geo.computeVertexNormals();
+  const map = item.on ? tex : grayCopy(tex.image);
+  const mat = new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide,
+    emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.14 });
+  const m = mesh(geo, mat, item.on); m.userData.size = { w, h }; return m;   // 인식 안 된 옷은 그림자 없음
+}
+
+const rigs = [];
+const n = ITEMS.length, span = BAR - 0.42;
+for (let i = 0; i < n; i++) {
+  const item = ITEMS[i];
+  const rig = new THREE.Group(); rig.position.x = -span / 2 + span * i / (n - 1); scene.add(rig);
+  rig.add(sHook());
+  const swing = new THREE.Group(); swing.position.y = S_BOT * CM; rig.add(swing);   // 흔들림 축 = S고리 아래
+  const g = await garmentMesh(item);
+  const { h } = g.userData.size;
+  if (item.hanger === 'neck') {
+    const neck = hangerNeck(); neck.position.set(NECK.x * CM, (NECK.y - S_BOT) * CM, 0); swing.add(neck);
+    g.position.set(NECK.x * CM, (NECK.y - S_BOT - 0.4) * CM - h * CM / 2, 0.6 * CM);
+  } else {
+    g.position.set(0, -0.2 * CM - h * CM / 2, 0.3 * CM);
+  }
+  swing.add(g);
+  const lab = document.createElement('div'); lab.className = 'lab' + (item.on ? '' : ' off');
+  lab.innerHTML = `<b>${item.name}</b>${item.price ? `<span>${item.price.toLocaleString('ko-KR')}원</span>` : ''}<i style="--c:${item.on ? '#1098d1' : '#cfcfcf'}">${item.on ? '인식됨' : '감지 안 됨'}</i>`;
+  stage.appendChild(lab);
+  rigs.push({ item, rig, swing, g, lab, phase: Math.random() * 6.28, kick: 0, kickAt: 0 });
+}
+
+// 카메라: 매장에서 행거 앞에 선 눈높이(봉보다 조금 아래), 살짝 왼쪽에서
+const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
+const target = new THREE.Vector3(0, -0.46, 0);
+let viewW = BAR + 0.2, camX = -9, dist = 3;   // 폰은 왼쪽 끝 옷부터
+function placeCamera() {
+  const lim = Math.max(0, (BAR + 0.2 - viewW) / 2); camX = Math.max(-lim, Math.min(lim, camX));
+  camera.position.set(camX - 0.16, -0.2, dist); camera.lookAt(target.x + camX, target.y, target.z);
+}
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  viewW = camera.aspect < 0.9 ? 0.86 : BAR + 0.2;
+  const v = THREE.MathUtils.degToRad(camera.fov) / 2, hf = Math.atan(Math.tan(v) * camera.aspect);
+  dist = Math.max((viewW / 2) / Math.tan(hf), 0.72 / Math.tan(v));
+  camera.updateProjectionMatrix(); placeCamera();
+}
+addEventListener('resize', resize); resize();
+// 폰: 옆으로 밀어서 봉을 따라 이동
+let dragX = null;
+renderer.domElement.addEventListener('pointerdown', e => { dragX = e.clientX; });
+addEventListener('pointerup', () => { dragX = null; });
+renderer.domElement.addEventListener('pointermove', e => {
+  if (dragX === null || viewW > BAR) return;
+  camX -= (e.clientX - dragX) / stage.clientWidth * viewW; dragX = e.clientX; placeCamera();
+});
+
+// 마우스를 올리거나 누르면 옷이 툭 흔들림
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let hovered = null;
+function pick(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(rigs.map(x => x.g))[0];
+  return hit ? rigs.find(x => x.g === hit.object) : null;
+}
+renderer.domElement.addEventListener('pointermove', e => { const r = pick(e); if (r && r !== hovered) { r.kick = 0.05; r.kickAt = clock.getElapsedTime(); } hovered = r; renderer.domElement.style.cursor = r ? 'pointer' : ''; });
+renderer.domElement.addEventListener('pointerdown', e => { const r = pick(e); if (r) { r.kick = 0.09; r.kickAt = clock.getElapsedTime(); } });
+
+const clock = new THREE.Clock(), v3 = new THREE.Vector3();
+function frame() {
+  const t = clock.getElapsedTime();
+  for (const r of rigs) {
+    const idle = r.item.on ? 0.006 * Math.sin(t * 1.7 + r.phase) : 0;
+    const dt = t - r.kickAt, k = r.kick * Math.exp(-dt * 1.4) * Math.sin(dt * 5.2);
+    r.swing.rotation.z = idle + k;
+    r.swing.rotation.x = 0.5 * (idle + k);
+    // 이름표: 옷 아랫단 아래
+    const { h } = r.g.userData.size;
+    v3.set(r.g.position.x, r.g.position.y - h * CM / 2, 0); r.swing.localToWorld(v3); v3.project(camera);
+    r.lab.style.left = ((v3.x + 1) / 2 * stage.clientWidth) + 'px';
+    r.lab.style.top = ((1 - v3.y) / 2 * stage.clientHeight + 14) + 'px';
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+frame();
+window.__ready = true;
+</script>
+</body>
+</html>
