@@ -182,7 +182,7 @@ class Rail {
     const it = g.item;
     g.label.href = it.href; g.label.className = 'r3g' + (it.lit ? '' : ' off') + (this.focus === g ? ' on' : '');
     g.label.setAttribute('aria-label', `${it.name || ''} · ${it.state}`);
-    g.label.innerHTML = `<b>${it.nameHtml}</b>${it.priceText ? `<span class="p">${it.priceText}</span>` : ''}<span class="s"><i></i>${it.state}</span>`;
+    g.label.innerHTML = `${it.brandHtml ? `<span class="br en">${it.brandHtml}</span>` : ''}<b>${it.nameHtml}</b>${it.priceText ? `<span class="p">${it.priceText}</span>` : ''}<span class="s"><i></i>${it.state}</span>`;
     if (!g.garment || !g.tex) return;
     for (const k of ['front', 'back']) {
       const t = g.tex[k]; if (!t) continue;

@@ -32,6 +32,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offse
 .r3g{position:absolute;left:0;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;text-align:center;text-decoration:none;color:var(--ink);pointer-events:none;opacity:0;transition:opacity .25s;width:max-content;max-width:220px}
 .r3g.on,.r3g:focus-visible{opacity:1;pointer-events:auto}
 .r3h{position:absolute;left:0;right:0;bottom:6px;margin:0;text-align:center;font-size:12px;color:var(--mute);transition:opacity .3s;pointer-events:none}.r3h.gone{opacity:0}
+.r3g .br{font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
 .r3g b{font-size:14px;font-weight:500;word-break:keep-all;line-height:1.35}
 .r3g .p{margin-top:2px;font-size:13px;color:var(--soft)}
 .r3g .s{margin-top:6px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500}
@@ -130,7 +131,8 @@ main{min-height:calc(100vh - 84px);display:flex;flex-direction:column}
 .carrier{position:relative;z-index:1;width:22px;height:16px;margin-top:-2px;border-radius:3px;border:1px solid #8e959b;background:linear-gradient(180deg,#f4f5f6,#c3c8cc 55%,#9aa0a5);display:flex;align-items:center;justify-content:center}
 .carrier i{width:6px;height:6px;border-radius:50%}
 .rod{margin-top:-4px}
-.gn{margin-top:16px;font-size:14px;font-weight:500;text-align:center}
+.gb{margin-top:16px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-align:center}
+.gn{margin-top:16px;font-size:14px;font-weight:500;text-align:center}.gb+.gn{margin-top:2px}
 .gp{margin-top:2px;font-size:13px;color:var(--soft)}
 .gs{margin-top:6px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500}
 .gs i{width:6px;height:6px;border-radius:50%}
@@ -372,6 +374,7 @@ function garment(p, i) {
     <span class="carrier"><i style="background:${lit ? 'var(--blue)' : '#6f767c'};box-shadow:${lit ? '0 0 6px 1px rgba(16,152,209,.7)' : 'none'}"></i></span>
     ${p.hook ? '<svg class="rod" width="30" height="34" viewBox="0 0 30 34" fill="none" stroke="#8e959b" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 0v23"/><circle cx="15" cy="28" r="4.5"/></svg>' : ''}
     <img src="${IMG(p.img)}" alt="${esc(p.name)}" class="${lit ? '' : 'off'}" style="margin-top:${p.hook ? -4 : -12}px">
+    ${p.brand ? `<span class="gb en" style="color:${lit ? '#111' : '#8a8a8a'}">${esc(p.brand)}</span>` : ''}
     <span class="gn" style="color:${lit ? '#111' : '#8a8a8a'}">${esc(p.name)}</span>
     ${p.price ? `<span class="gp">${won(p.price)}</span>` : ''}
     <span class="gs" style="color:${lit ? '#111' : '#9a9a9a'}"><i style="background:${lit ? 'var(--blue)' : '#cfcfcf'}"></i>${S.scanning ? '찾는 중' : p.on ? '인식됨' : '감지 안 됨'}</span>
@@ -420,7 +423,7 @@ function renderRail(idx) {
     panels.forEach((pn, k) => {
       const box = pn.querySelector('.r3box'), h = HANGERS[k]; if (!box || !h) return;
       window.EGON3D.mount(box, h.id, h.items.map(byId).filter(Boolean).map(p => ({
-        id: p.id, name: p.name, nameHtml: esc(p.name), priceText: p.price ? won(p.price) : '', img: IMG(p.img), placeholder: !p.img, type: p.type || 'top', photo: p.photo || null,
+        id: p.id, name: p.name, nameHtml: esc(p.name), brandHtml: p.brand ? esc(p.brand) : '', priceText: p.price ? won(p.price) : '', img: IMG(p.img), placeholder: !p.img, type: p.type || 'top', photo: p.photo || null,
         lit: p.on && !S.scanning, state: S.scanning ? '찾는 중' : p.on ? '인식됨' : '감지 안 됨', href: '#product-' + slug(p.id)
       })));
     });
@@ -504,7 +507,7 @@ function renderProduct(p) {
       </div>`}
     </div>
     <div style="flex:1 1 440px;max-width:560px;display:flex;flex-direction:column;padding-top:60px">
-      <span style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)"><i style="width:10px;height:10px;border-radius:50%;background:${esc(p.colorHex)};border:1px solid #ddd"></i>${esc(p.color)}${p.brand ? ' · ' + esc(p.brand) : ''}</span>
+      ${p.brand ? `<span class="en" style="font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px">${esc(p.brand)}</span>` : ''}<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)"><i style="width:10px;height:10px;border-radius:50%;background:${esc(p.colorHex)};border:1px solid #ddd"></i>${esc(p.color)}</span>
       <h1 style="margin:14px 0 0;font-size:30px;line-height:42px;font-weight:700;letter-spacing:-.5px">${esc(p.name)}</h1>
       ${p.price ? `<span style="margin-top:10px;font-size:22px">${won(p.price)}</span>` : ''}
       <div style="margin-top:36px;display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-size:15px;font-weight:700">사이즈</h2><span style="font-size:12px;color:var(--soft)">${sys.label}${!sys.avail || sys.avail.length <= 1 ? ' · 빈티지 단 1점' : ''}</span></div>
@@ -606,9 +609,10 @@ function card(p) {
     <span class="pc-img"><img src="${IMG(p.img)}" alt="${esc(p.name)}" class="${p.on || sold ? '' : 'off'}">
       <span class="pc-live"><i style="background:${p.on ? 'var(--blue)' : '#c4c4c4'}"></i>${p.on ? '매장에 있어요' : '감지 안 됨'}</span>
       ${sold ? '<span class="pc-sold">판매 완료</span>' : ''}</span>
+    ${p.brand ? `<span class="pc-b en">${esc(p.brand)}</span>` : ''}
     <span class="pc-n">${esc(p.name)}</span>
     <span class="pc-p">${p.price ? won(p.price) : '가격 문의'}</span>
-    <span class="pc-m en">${esc(p.hanger)} · ${esc(sizeInfo(p).value)}${p.brand ? ' · ' + esc(p.brand) : ''}</span>
+    <span class="pc-m en">${esc(p.hanger)} · ${esc(sizeInfo(p).value)}</span>
   </a>`;
 }
 function renderCatalog() {
@@ -739,7 +743,7 @@ function renderBuy(p) {
       <div style="margin-top:28px;display:flex;gap:32px;flex-wrap:wrap">
         <div style="flex:0 0 240px;height:300px;background:#f4f4f2;display:flex;align-items:center;justify-content:center"><img src="${IMG(p.img)}" alt="${esc(p.name)}" style="max-width:170px;max-height:260px"></div>
         <div style="flex:1 1 260px;display:flex;flex-direction:column">
-          <span style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)"><i style="width:10px;height:10px;border-radius:50%;background:${esc(p.colorHex)};border:1px solid #ddd"></i>${esc(p.color)}${p.brand ? ' · ' + esc(p.brand) : ''}</span>
+          ${p.brand ? `<span class="en" style="font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px">${esc(p.brand)}</span>` : ''}<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)"><i style="width:10px;height:10px;border-radius:50%;background:${esc(p.colorHex)};border:1px solid #ddd"></i>${esc(p.color)}</span>
           <span style="margin-top:10px;font-size:22px;line-height:30px;font-weight:700">${esc(p.name)}</span>
           ${p.price ? `<span style="margin-top:6px;font-size:18px">${won(p.price)}</span>` : ''}
           ${S.fitting && S.fitting.id === p.id ? `<span class="pill" style="margin-top:14px;align-self:flex-start;height:30px;font-size:12px"><span class="dot" style="width:7px;height:7px"></span>피팅룸 ${STORE.fittingRoom}에서 입어본 옷</span>` : ''}
@@ -970,7 +974,8 @@ start().catch(() => route()).finally(() => clearTimeout(startTimer));
 .pc-live{position:absolute;left:12px;top:12px;height:26px;padding:0 10px;border-radius:13px;background:#fff;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500}
 .pc-live i{width:6px;height:6px;border-radius:50%}
 .pc-sold{position:absolute;right:12px;bottom:12px;height:26px;padding:0 10px;border-radius:13px;background:#111;color:#fff;display:flex;align-items:center;font-size:11px}
-.pc-n{margin-top:12px;font-size:15px;font-weight:500;word-break:keep-all}
+.pc-b{margin-top:12px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.pc-n{margin-top:12px;font-size:15px;font-weight:500;word-break:keep-all}.pc-b+.pc-n{margin-top:3px}
 .pc-p{margin-top:2px;font-size:14px}
 .pc-m{margin-top:4px;font-size:12px;color:var(--soft)}
 .sec{padding:8px 56px 56px;width:100%}
