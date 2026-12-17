@@ -77,13 +77,14 @@ function Body() {
         )}
         {data && (
           <TableBox>
-            <table className={`${TABLE} min-w-[640px]`}>
+            <table className={`${TABLE} min-w-[760px]`}>
               <thead>
                 <tr>
                   <th scope="col" className={TH}>이름</th>
                   <th scope="col" className={TH}>이메일</th>
                   <th scope="col" className={TH}>역할</th>
                   <th scope="col" className={TH}>상태</th>
+                  <th scope="col" className={TH}>사진 편집</th>
                   <th scope="col" className={TH}>등록</th>
                 </tr>
               </thead>
@@ -129,6 +130,26 @@ function Body() {
                         )}
                       </div>
                     </td>
+                    <td className={TD}>
+                      {s.role !== 'staff' ? (
+                        <span className="text-[13px] text-sub">늘 가능</span>
+                      ) : (
+                        <div className="flex items-center gap-3">
+                          {s.can_photo ? <Badge tone="ok">허용</Badge> : <span className="text-[13px] text-sub">안 됨</span>}
+                          {owner && (
+                            <button
+                              type="button"
+                              aria-label={`${s.email} 사진 편집 ${s.can_photo ? '끄기' : '켜기'}`}
+                              disabled={busy === `photo:${s.user_id}`}
+                              onClick={() => run(`photo:${s.user_id}`, async () => check(await erp.rpc('erp_set_staff_photo', { p_user: s.user_id, p_allow: !s.can_photo })))}
+                              className={BTN_QUIET}
+                            >
+                              {s.can_photo ? '끄기' : '켜기'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </td>
                     <td className={`${TD} ${MONO} text-[13px] text-sub`}>{seoulStamp(s.created_at)}</td>
                   </tr>
                 ))}
@@ -137,7 +158,7 @@ function Body() {
           </TableBox>
         )}
       </Panel>
-      {!owner && <p className="m-0 text-xs text-sub">직원 등록과 역할 변경은 owner만 할 수 있어요.</p>}
+      {!owner && <p className="m-0 text-xs text-sub">직원 등록과 역할 변경, 사진 편집 권한은 owner만 바꿀 수 있어요.</p>}
     </>
   )
 }

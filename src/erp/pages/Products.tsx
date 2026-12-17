@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { erp } from '../client'
 import { check, loadGoogleSheet } from '../api'
 import { BeaconPicker, useBeacons } from '../beacons'
-import { deleteNotice, deleteQuestion, formatMac, formatWon, photoUrl, roleAtLeast, sheetLinked, type GoogleSheetStatus } from '../model'
+import { canEditPhoto, deleteNotice, deleteQuestion, formatMac, formatWon, photoUrl, roleAtLeast, sheetLinked, type GoogleSheetStatus } from '../model'
 import { Badge, BTN_LINE, BTN_PRIMARY, BTN_QUIET, BTN_TEXT, Empty, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, TABLE, TableBox, Tabs, TD, TH, useAction, useLoad, useMe, type Tone } from '../ui'
 
 type Status = 'active' | 'hidden' | 'archived'
@@ -104,7 +104,7 @@ const LEDGER_FIELDS: [keyof Product, string][] = [
 /** 목록·상세 썸네일: ERP에서 편집한 누끼 사진이 있으면 그것, 없으면 상품 사진 */
 const thumbOf = (p: Product) => photoUrl(p.photo?.front) ?? p.image_url
 
-function Detail({ p, skus, canEdit, canEditTag, busy, run, onDeleted }: { p: Product; skus: Sku[]; canEdit: boolean; canEditTag: boolean; busy: string | null; run: (key: string, fn: () => Promise<unknown>) => Promise<boolean>; onDeleted: (notice: string) => void }) {
+function Detail({ p, skus, canEdit, canEditTag, canPhoto, busy, run, onDeleted }: { p: Product; skus: Sku[]; canEdit: boolean; canEditTag: boolean; canPhoto: boolean; busy: string | null; run: (key: string, fn: () => Promise<unknown>) => Promise<boolean>; onDeleted: (notice: string) => void }) {
   const [form, setForm] = useState(p)
   const [size, setSize] = useState('')
   const beacons = useBeacons(canEditTag)
@@ -248,7 +248,7 @@ function Detail({ p, skus, canEdit, canEditTag, busy, run, onDeleted }: { p: Pro
         <p className="m-0 text-sm text-sub">
           {p.photo?.front ? '누끼·쇠 옷걸이 편집됨' : '아직 편집 안 됨 (상품 사진을 그대로 행거에 걸어요)'} · {p.garment_type === 'bottom' ? '하의' : '상의·원피스'}
         </p>
-        {canEdit && (
+        {canPhoto && (
           <a href={`/photo.html?product=${encodeURIComponent(p.id)}`} className={`${BTN_QUIET} self-start no-underline`}>
             {p.photo?.front ? '사진 고치기' : '사진 편집'}
           </a>
@@ -465,7 +465,7 @@ export default function Products() {
               </TableBox>
             )}
           </Panel>
-          {current && <Detail key={current.id} p={current} skus={skusOf(current.id)} canEdit={canEdit} canEditTag={canEdit} busy={busy} run={run} onDeleted={(msg) => { setNotice(msg); setSelected(null) }} />}
+          {current && <Detail key={current.id} p={current} skus={skusOf(current.id)} canEdit={canEdit} canEditTag={canEdit} canPhoto={canEditPhoto(me)} busy={busy} run={run} onDeleted={(msg) => { setNotice(msg); setSelected(null) }} />}
         </div>
       )}
       {!canEdit && <p className="m-0 text-xs text-sub">상품 정보 수정은 매니저 이상만 할 수 있어요.</p>}

@@ -29,7 +29,7 @@ async function loadImage(blobOrUrl, opts = {}) {
     if (opts.type) setType(opts.type, false);
     st.anchor = autoAnchor(c, st.type);
     status('누끼 완료. 손볼 곳을 고치고 ‘저장’을 눌러요.');
-    ['#auto', '#save'].forEach((s) => ($(s).disabled = false));
+    $('#auto').disabled = false; $('#save').disabled = !canSave;
     redraw(true);
   } catch (e) {
     console.error(e); status('이 사진은 열 수 없어요. 사진을 저장한 뒤 파일로 올려 주세요.');
@@ -308,17 +308,20 @@ $('#save').addEventListener('click', async () => {
   } catch (e) {
     console.error(e);
     const m = String(e?.message || e);
-    status(m.includes('forbidden') || m.includes('row-level') ? '사진 저장은 매니저 이상만 할 수 있어요.' : `저장하지 못했어요: ${m}`);
-  } finally { $('#save').disabled = !st.src; }
+    status(m.includes('forbidden') || m.includes('row-level') ? '사진 저장 권한이 없어요. owner에게 직원 화면에서 \u2018사진 편집\u2019을 켜 달라고 해 주세요.' : `저장하지 못했어요: ${m}`);
+  } finally { $('#save').disabled = !st.src || !canSave; }
 });
 
 /* ---------- 상품 불러오기 ---------- */
 const pid = new URLSearchParams(location.search).get('product');
-let product = null;
+let product = null, canSave = true;
 async function boot() {
   const { data: { session } } = await erp.auth.getSession();
   if (!session) { $('#pname').textContent = 'ERP 로그인이 필요해요'; status(''); $('#need-login').hidden = false; return; }
   if (!pid) { $('#pname').textContent = '상품을 고르지 않았어요'; status('ERP 상품 화면에서 ‘사진 편집’을 눌러 들어와 주세요.'); return; }
+  const me = (await erp.rpc('erp_me')).data;
+  canSave = !!me?.can_photo;
+  if (!canSave) $('#no-perm').hidden = false;
   const { data, error } = await erp.from('products').select('id, name, image_url, garment_type, photo').eq('id', pid).maybeSingle();
   if (error || !data) { $('#pname').textContent = '상품을 찾지 못했어요'; status(error ? error.message : ''); return; }
   product = data; $('#pname').textContent = `${data.name} · ${data.id}`; document.title = `${data.name} · 옷 사진 편집`;
@@ -332,7 +335,7 @@ async function boot() {
       if (st.orig && (st.orig.width !== st.src.width || st.orig.height !== st.src.height)) st.orig = null;
       const ed = data.photo.edit ?? {};
       st.anchor = { ...autoAnchor(st.src, st.type), ...ed }; st.erase = ed.erase ?? []; st.eh = ed.eraseHanger !== false; $('#eh').checked = st.eh;
-      zoom2d = 1; clearHistory(); ['#auto', '#save'].forEach((s) => ($(s).disabled = false)); redraw(true);
+      zoom2d = 1; clearHistory(); $('#auto').disabled = false; $('#save').disabled = !canSave; redraw(true);
       status('저장된 사진이에요. 고친 뒤 ‘저장’을 눌러요. 새 사진을 넣으면 바꿀 수 있어요.');
     } catch (e) { status(String(e.message || e)); }
   } else status('사진을 넣어 주세요. 인터넷 사진을 복사(⌘C)해서 붙여 넣으면 돼요.');

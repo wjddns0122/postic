@@ -11,7 +11,7 @@ import {
   type Role,
 } from './model'
 
-export type Me = { user_id: string; email: string; display_name: string; role: Role }
+export type Me = { user_id: string; email: string; display_name: string; role: Role; can_photo?: boolean }   // can_photo: 옷 사진 편집 (매니저 이상 또는 owner가 켠 직원)
 
 export type RecentOrder = {
   id: string

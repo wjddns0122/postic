@@ -474,6 +474,7 @@ export type Database = {
       staff_members: {
         Row: {
           active: boolean
+          can_photo: boolean
           created_at: string
           display_name: string
           role: string
@@ -482,6 +483,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          can_photo?: boolean
           created_at?: string
           display_name?: string
           role: string
@@ -489,6 +491,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          can_photo?: boolean
           created_at?: string
           display_name?: string
           role?: string
@@ -678,6 +681,10 @@ export type Database = {
         Args: { p_product: string }
         Returns: Json
       }
+      erp_set_staff_photo: {
+        Args: { p_user: string; p_allow: boolean }
+        Returns: Database['public']['Tables']['staff_members']['Row']
+      }
       erp_set_photo: {
         Args: { p_product: string; p_type: string; p_photo?: Json | null }
         Returns: Database['public']['Tables']['products']['Row']
@@ -857,6 +864,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           active: boolean
+          can_photo: boolean
           created_at: string
           display_name: string
           email: string
