@@ -1,37 +1,66 @@
 import { describe, expect, it } from 'vitest'
-import { HANGER_IDS, pickTag, reachLabel, shortMac, type NearbyTag } from './model'
+import { beaconChoices, crowdedNear, defaultBeacon, HANGER_IDS, numberBeacons, reachLabel, type NearbyTag } from './model'
 
 const t = (mac: string, rssi: number, product: { id: string; name: string; hanger: string } | null = null): NearbyTag => ({
   mac, rssi, seen_at: '2026-12-17T09:00:00Z', product_id: product?.id ?? null, product_name: product?.name ?? null, hanger: product?.hanger ?? null,
 })
 
-describe('pickTag', () => {
-  it('waits when nothing is close', () => {
-    expect(pickTag([], 'AB-0001')).toEqual({ kind: 'none' })
+describe('numberBeacons', () => {
+  it('numbers beacons in the order they first show up, closest first', () => {
+    expect(numberBeacons({}, [t('AAAAAAAAAA01', -70), t('AAAAAAAAAA02', -20)])).toEqual({ AAAAAAAAAA02: 1, AAAAAAAAAA01: 2 })
   })
-  it('offers the strongest new tag', () => {
-    expect(pickTag([t('001901A2B360', -66), t('001901A2B35D', -42)], 'AB-0001')).toEqual({ kind: 'new', mac: '001901A2B35D', rssi: -42, crowded: false })
+  it('keeps a number when the signal moves, and adds the next one for a new beacon', () => {
+    const first = { AAAAAAAAAA02: 1, AAAAAAAAAA01: 2 }
+    expect(numberBeacons(first, [t('AAAAAAAAAA01', -10), t('AAAAAAAAAA03', -40), t('AAAAAAAAAA02', -90)])).toEqual({ AAAAAAAAAA02: 1, AAAAAAAAAA01: 2, AAAAAAAAAA03: 3 })
   })
-  it('warns when two tags are about as close (hold only one)', () => {
-    expect(pickTag([t('001901A2B35D', -42), t('001901A2B360', -45)], 'AB-0001')).toMatchObject({ kind: 'new', crowded: true })
-  })
-  it('recognises the tag already on this garment', () => {
-    expect(pickTag([t('789F380FF5AF', -40, { id: 'AB-0001', name: '자켓', hanger: 'HG-01' })], 'AB-0001')).toEqual({ kind: 'self', mac: '789F380FF5AF', rssi: -40 })
-  })
-  it('names the garment a closer tag belongs to', () => {
-    expect(pickTag([t('789F380FF5AF', -40, { id: 'CD-0002', name: '코트', hanger: 'HG-02' })], 'AB-0001')).toEqual({
-      kind: 'other', mac: '789F380FF5AF', rssi: -40, productId: 'CD-0002', productName: '코트', hanger: 'HG-02', crowded: false,
-    })
+  it('returns the same object when nothing is new (no extra re-render)', () => {
+    const first = { AAAAAAAAAA01: 1 }
+    expect(numberBeacons(first, [t('AAAAAAAAAA01', -50)])).toBe(first)
   })
 })
 
-describe('hangers and MAC display', () => {
+describe('beaconChoices', () => {
+  const nums = { '789F380FF5AF': 1, '001901A2B35D': 2, '001901A2B360': 3 }
+  it('lists beacons closest first with a plain label (no MAC)', () => {
+    const c = beaconChoices([t('001901A2B35D', -64), t('789F380FF5AF', -14)], 'AB-0001', nums)
+    expect(c.map((x) => x.label)).toEqual(['비콘 1 · 바짝 (-14 dBm)', '비콘 2 · 조금 멀리 (-64 dBm)'])
+    expect(c.map((x) => x.kind)).toEqual(['new', 'new'])
+  })
+  it('says which garment a beacon is already on', () => {
+    const c = beaconChoices([t('789F380FF5AF', -40, { id: 'CD-0002', name: '울 코트', hanger: 'HG-02' }), t('001901A2B35D', -45, { id: 'AB-0001', name: '자켓', hanger: 'HG-01' })], 'AB-0001', nums)
+    expect(c[0]).toMatchObject({ kind: 'other', label: '비콘 1 · 바짝 (-40 dBm) · 울 코트에 붙어 있음' })
+    expect(c[1]).toMatchObject({ kind: 'self', label: '비콘 2 · 바짝 (-45 dBm) · 이 옷에 붙어 있음' })
+  })
+})
+
+describe('defaultBeacon', () => {
+  const nums = { '789F380FF5AF': 1, '001901A2B35D': 2, '001901A2B360': 3 }
+  it('picks the closest new beacon when it is near the gateway', () => {
+    expect(defaultBeacon(beaconChoices([t('001901A2B35D', -64), t('789F380FF5AF', -14)], 'AB-0001', nums))).toBe('789F380FF5AF')
+  })
+  it('skips beacons that are already on a garment', () => {
+    expect(defaultBeacon(beaconChoices([t('789F380FF5AF', -14, { id: 'CD-0002', name: '울 코트', hanger: 'HG-02' }), t('001901A2B35D', -55)], 'AB-0001', nums))).toBe('001901A2B35D')
+  })
+  it('picks nothing when every new beacon is far (one lying around must not be attached by accident)', () => {
+    expect(defaultBeacon(beaconChoices([t('001901A2B35D', -64)], 'AB-0001', nums))).toBeNull()
+    expect(defaultBeacon([])).toBeNull()
+  })
+})
+
+describe('crowdedNear', () => {
+  const nums = { '789F380FF5AF': 1, '001901A2B35D': 2 }
+  it('warns when two beacons are about as close to the gateway', () => {
+    expect(crowdedNear(beaconChoices([t('789F380FF5AF', -42), t('001901A2B35D', -45)], 'X', nums))).toBe(true)
+  })
+  it('is quiet when one is clearly closer or the other is far', () => {
+    expect(crowdedNear(beaconChoices([t('789F380FF5AF', -14), t('001901A2B35D', -64)], 'X', nums))).toBe(false)
+    expect(crowdedNear(beaconChoices([t('001901A2B35D', -62), t('789F380FF5AF', -66)], 'X', nums))).toBe(false)
+  })
+})
+
+describe('hangers', () => {
   it('has four hangers', () => {
     expect(HANGER_IDS).toEqual(['HG-01', 'HG-02', 'HG-03', 'HG-04'])
-  })
-  it('shows the last four MAC digits for quick matching', () => {
-    expect(shortMac('001901A2B35D')).toBe('…B3:5D')
-    expect(shortMac(null)).toBe('없음')
   })
 })
 
