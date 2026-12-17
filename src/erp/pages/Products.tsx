@@ -17,7 +17,7 @@ type Product = {
   status: Status
   image_url: string | null
   garment_type: string
-  photo: { front?: string; full?: string } | null
+  photo: { front?: string; full?: string; cut?: string } | null
   hanger: string
   mac: string | null
   major: number | null
@@ -157,7 +157,7 @@ function ProductFields({ v, onChange, disabled, idp }: { v: FormValues; onChange
 }
 
 /** 목록·상세 썸네일: ERP에서 편집한 누끼 사진이 있으면 그것, 없으면 상품 사진 */
-const thumbOf = (p: Product) => photoUrl(p.photo?.full ?? p.photo?.front) ?? p.image_url
+const thumbOf = (p: Product) => photoUrl(p.photo?.full ?? p.photo?.cut) ?? p.image_url   // 3D용 앞판(목 구멍)은 쓰지 않는다
 
 function Detail({ p, skus, canEdit, canEditTag, canPhoto, busy, run, onDeleted }: { p: Product; skus: Sku[]; canEdit: boolean; canEditTag: boolean; canPhoto: boolean; busy: string | null; run: (key: string, fn: () => Promise<unknown>) => Promise<boolean>; onDeleted: (notice: string) => void }) {
   const [form, setForm] = useState(() => toForm(p))
