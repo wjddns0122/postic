@@ -71,7 +71,7 @@ class Rail {
     const sc = this.scene = new THREE.Scene();
     sc.add(new THREE.HemisphereLight(0xffffff, 0xe6dfd4, 1.55));
     const sun = new THREE.DirectionalLight(0xf6f8ff, 2.4);            // 왼쪽 앞 창문빛
-    sun.position.set(-1.3, 1.5, 1.8); sun.castShadow = true;
+    sun.position.set(-1.3, 1.32, 1.8); sun.castShadow = true;   // 높이 1.5 → 1.32: 벽(30cm 뒤)의 봉 그림자가 약 3cm(데스크톱 화면 약 20px) 위로
     sun.shadow.mapSize.set(SMALL ? 1024 : 2048, SMALL ? 1024 : 2048);
     sun.shadow.radius = 7; sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.002;
     Object.assign(sun.shadow.camera, { near: 0.5, far: 6 });
