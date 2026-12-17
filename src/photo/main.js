@@ -295,7 +295,7 @@ $('#save').addEventListener('click', async () => {
       const blob = await toBlob(f[0], f[1], f[1] === 'image/jpeg' ? 0.9 : 0.92);
       const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/jpeg' ? 'jpg' : 'png';   // webp를 못 만드는 브라우저는 png
       const path = `${product.id}/${v}-${k}.${ext}`;
-      const { error } = await erp.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: false, cacheControl: '31536000' }   // 매번 새 이름이라 덮어쓰기 없음);
+      const { error } = await erp.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: false, cacheControl: '31536000' });   // 매번 새 이름이라 덮어쓰기 없음
       if (error) throw error;
       photo[k] = path;
     }
