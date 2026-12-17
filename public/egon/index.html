@@ -283,7 +283,39 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const won = n => n.toLocaleString('ko-KR') + '원';
 /* 사진이 아직 없는 옷: 옷걸이 실루엣 + '사진 준비 중' (깨진 이미지 대신) */
 const NO_PHOTO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="240" viewBox="0 0 200 240"><rect x="10" y="8" width="180" height="224" rx="6" fill="#f1f2f3"/><text x="100" y="126" font-family="sans-serif" font-size="14" fill="#9aa0a5" text-anchor="middle">사진 준비 중</text></svg>');
-const PHOTO_BASE = CONFIG.supabaseUrl + '/storage/v1/object/public/garments/';   // ERP 사진 편집이 저장한 옷 사진
+const PHOTO_BASE = CONFIG.supabaseUrl + '/storage/v1/object/public/garments/';
+/* 카드 사진의 투명 여백 잘라내기: 누끼 사진은 옷 둘레에 투명한 여백이 커서 카드 안에서 작아 보인다.
+   여백이 없거나(불투명 사진) 다른 사이트 사진이라 읽을 수 없으면 그대로 둔다. 주소별로 한 번만. */
+const TRIMMED = new Map();
+function trimSrc(url) {
+  if (!TRIMMED.has(url)) TRIMMED.set(url, new Promise(ok => {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      try {
+        const W = im.naturalWidth, H = im.naturalHeight, k = Math.min(1, 480 / Math.max(W, H));
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
+        const x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height);
+        const a = x.getImageData(0, 0, c.width, c.height).data;
+        let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+        for (let y = 0; y < c.height; y++) for (let X = 0; X < c.width; X++) if (a[(y * c.width + X) * 4 + 3] > 16) { if (X < x0) x0 = X; if (X > x1) x1 = X; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 < 0 || (x0 <= 2 && y0 <= 2 && x1 >= c.width - 3 && y1 >= c.height - 3)) return ok(url);   // 여백 없음
+        const sx = Math.max(0, x0 / k - 2), sy = Math.max(0, y0 / k - 2), sw = Math.min(W - sx, (x1 - x0 + 1) / k + 4), sh = Math.min(H - sy, (y1 - y0 + 1) / k + 4);
+        const m = Math.min(1, 900 / Math.max(sw, sh)), o = document.createElement('canvas'); o.width = Math.round(sw * m); o.height = Math.round(sh * m);
+        o.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, o.width, o.height);
+        ok(o.toDataURL('image/webp', 0.92));
+      } catch (e) { ok(url); }   // 다른 사이트 사진(CORS 없음)
+    };
+    im.onerror = () => ok(url); im.src = url;
+  }));
+  return TRIMMED.get(url);
+}
+function trimImages() {
+  document.querySelectorAll('img[data-trim]').forEach(img => {
+    const u = img.dataset.trim; img.removeAttribute('data-trim');
+    trimSrc(u).then(src => { if (src !== u && img.isConnected) img.src = src; });
+  });
+}
+new MutationObserver(() => trimImages()).observe(document.documentElement, { childList: true, subtree: true });   // ERP 사진 편집이 저장한 옷 사진
 const IMG = f => { f = String(f || ''); if (!f) return NO_PHOTO; if (/^https:\/\//.test(f)) return f; if (f.startsWith('/')) return CONFIG.assetBase + f; return '/egon/images/' + f.replace(/[^\w.-]/g, ''); };
 const byId = id => PRODUCTS.find(p => p.id === id);
 const hangerOf = id => HANGERS.find(h => h.items.includes(id)) || HANGERS[0];
@@ -606,7 +638,7 @@ function pickupSteps(status) {
 function card(p) {
   const sold = isSold(p);
   return `<a class="pc" href="#product-${slug(p.id)}">
-    <span class="pc-img"><img src="${IMG(p.img)}" alt="${esc(p.name)}" class="${p.on || sold ? '' : 'off'}">
+    <span class="pc-img"><img src="${IMG(p.img)}" data-trim="${IMG(p.img)}" alt="${esc(p.name)}" class="${p.on || sold ? '' : 'off'}">
       <span class="pc-live"><i style="background:${p.on ? 'var(--blue)' : '#c4c4c4'}"></i>${p.on ? '매장에 있어요' : '감지 안 됨'}</span>
       ${sold ? '<span class="pc-sold">판매 완료</span>' : ''}</span>
     ${p.brand ? `<span class="pc-b en">${esc(p.brand)}</span>` : ''}
@@ -965,10 +997,10 @@ start().catch(() => route()).finally(() => clearTimeout(startTimer));
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip2{height:36px;padding:0 14px;border-radius:18px;border:1px solid #d6d6d6;background:#fff;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .chip2[aria-pressed=true]{background:#111;border-color:#111;color:#fff}
-.cat{padding:32px 56px 64px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:40px 24px}
+.cat{padding:32px 56px 64px;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(220px,17vw,340px),1fr));gap:40px 24px}
 .pc{display:flex;flex-direction:column;text-decoration:none;color:inherit}
 .pc-img{position:relative;aspect-ratio:3/4;background:#f6f6f4;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.pc-img img{max-width:78%;max-height:84%;transition:transform .4s,filter .6s,opacity .6s}
+.pc-img img{width:86%;height:88%;object-fit:contain;transition:transform .4s,filter .6s,opacity .6s}   /* 카드 크기에 맞춰 키우고 줄인다 */
 .pc:hover .pc-img img{transform:translateY(-4px)}
 .pc-img img.off{filter:grayscale(1);opacity:.5}
 .pc-live{position:absolute;left:12px;top:12px;height:26px;padding:0 10px;border-radius:13px;background:#fff;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500}
