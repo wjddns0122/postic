@@ -1,69 +1,53 @@
 /* EGON HAUS — 3D 행거 (three.js)
-   레일 화면의 행거마다 3D 장면 하나: 천장 와이어에 매단 스테인리스 봉, 크롬 S고리, 검은 옷걸이 갈고리,
-   사진을 입힌 옷. 왼쪽 앞 창문빛이 벽(투명 캔버스 뒤 흰 페이지)에 그림자를 드리운다.
+   레일 화면의 행거마다 3D 장면 하나: 천장 와이어에 매단 스테인리스 봉에 회전 고리 쇠 옷걸이로 옷을 빽빽하게 건다.
+   평소엔 옷이 옆으로 서 있고, 마우스를 대면(폰은 탭) 그 옷이 앞으로 돈다. 한 번 더 누르면 상품 화면.
+   ERP 사진 편집에서 저장한 사진(앞판·뒤판 + 걸 자리)을 쓰고, 없으면 상품 사진을 그 자리에서 다듬는다.
    index.html의 일반 스크립트가 window.EGON3D.mount()로 붙인다. WebGL이 안 되면 ok:false → 2D 행거 그대로. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { CM, wireMaterial, garmentMesh, hangOnBar } from './hang3d.js';
+import { toCanvas, isTransparent, keyWhite, prepare } from './garment.js';
 
-const CM = 0.01;
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SMALL = matchMedia('(max-width: 600px)').matches;
+const PITCH = 0.085;     // 옆으로 걸린 옷 간격 (m)
+const YAW = -1.12;       // 평소 옷이 옆으로 돌아간 각도 (약 64°)
+const SPREAD = 0.15;     // 앞으로 돈 옷 양옆이 비켜나는 거리 (m)
+const NO_ANCHOR = { x: 0.5, y: 0, l: 0.3, r: 0.7, sw: 0.8 };
 
 function webglOK() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
 }
 
-/* ---------- 모양 (Blender 스크립트 tools/rack3d/render_rack.py와 같은 좌표, cm) ---------- */
-const arc = (cx, cy, r, a0, a1, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
-const bez = (p0, p1, p2, p3, n = 30) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [u*u*u*p0[0] + 3*u*u*t*p1[0] + 3*u*t*t*p2[0] + t*t*t*p3[0], u*u*u*p0[1] + 3*u*u*t*p1[1] + 3*u*t*t*p2[1] + t*t*t*p3[1]]; });
-const TOP = arc(0, 0, 1.62, -38, 200);
-const S_UV = [...TOP, ...bez(TOP[TOP.length - 1], [-1.75, -1.6], [1.05, -2.2], [1.05, -3.6]).slice(1), ...arc(0, -3.6, 1.05, 0, -215).slice(1)];
-const TILT = 52 * Math.PI / 180;
-const S_BOT = -4.65;                                   // S고리 아래 고리 맨 밑 = 흔들림 축
-const RH = 1.3, HOOK = [[0, -0.6], [0, 2.6], ...arc(-RH, 2.6, RH, 0, 180).slice(1), [-2 * RH, 1.9]];
-const NECK = { x: RH, y: (S_BOT + 0.52) - (2.6 + RH) }; // 옷걸이 갈고리가 S고리에 걸리는 위치 → 옷걸이 목
-const SPACING = 0.37, MAX_W = 46, MAX_H = 84;          // 옷 간격(m), 옷 사진 최대 폭·길이(cm)
-
-/* ---------- 옷 사진: 테두리의 흰 배경 제거 + '감지 안 됨'용 흐린 버전 (주소별로 한 번만) ---------- */
-const texCache = new Map();
+/* ---------- 사진 → 앞판·뒤판·걸 자리 (주소별로 한 번만) ---------- */
+const prepCache = new Map();
 function loadImage(url) {
   return new Promise((ok, no) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = no; im.src = url; });
 }
-function keyWhite(img) {
-  const c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
-  const x = c.getContext('2d'); x.drawImage(img, 0, 0);
-  try {
-    const d = x.getImageData(0, 0, c.width, c.height), a = d.data, W = c.width, H = c.height;
-    const clear = i => a[i + 3] < 40 || (a[i] > 222 && a[i + 1] > 222 && a[i + 2] > 222);
-    const seen = new Uint8Array(W * H), q = [];
-    for (let X = 0; X < W; X++) q.push(X, (H - 1) * W + X);
-    for (let Y = 0; Y < H; Y++) q.push(Y * W, Y * W + W - 1);
-    while (q.length) {
-      const p = q.pop(); if (seen[p]) continue; seen[p] = 1;
-      const i = p * 4; if (!clear(i)) continue;
-      a[i + 3] = 0; const X = p % W, Y = (p / W) | 0;
-      if (X > 0) q.push(p - 1); if (X < W - 1) q.push(p + 1); if (Y > 0) q.push(p - W); if (Y < H - 1) q.push(p + W);
-    }
-    x.putImageData(d, 0, 0);
-  } catch (e) { /* 다른 도메인 사진(CORS 없음)이면 그대로 */ }
-  return c;
-}
-function pale(src) {
+function pale(src) {   // 감지 안 된 옷: 흑백 + 벽색으로 흐리게
+  if (!src) return null;
   const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
   const x = c.getContext('2d'); x.filter = 'grayscale(1)'; x.drawImage(src, 0, 0); x.filter = 'none';
   x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(246,245,242,.66)'; x.fillRect(0, 0, c.width, c.height);
   return c;
 }
-function canvasTex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
-function garmentTextures(url, placeholder) {
-  if (!texCache.has(url)) texCache.set(url, loadImage(url).then(img => {
-    const on = placeholder ? (() => { const c = document.createElement('canvas'); c.width = img.naturalWidth || 200; c.height = img.naturalHeight || 240; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c; })() : keyWhite(img);
-    const mw = placeholder ? 30 : MAX_W;   // '사진 준비 중' 카드는 작게
-    let w = mw, h = w * on.height / on.width; if (h > MAX_H) { h = MAX_H; w = h * on.width / on.height; }
-    return { on: canvasTex(on), off: canvasTex(pale(on)), w, h };
-  }).catch(() => null));
-  return texCache.get(url);
+function prepFor(item) {
+  const key = item.photo ? `p|${item.photo.front}` : `i|${item.img}|${item.type}|${item.placeholder ? 1 : 0}`;
+  if (!prepCache.has(key)) prepCache.set(key, (async () => {
+    if (item.photo) {   // ERP에서 편집해 둔 사진
+      const [front, back] = await Promise.all([loadImage(item.photo.front).then(toCanvas), item.photo.back ? loadImage(item.photo.back).then(toCanvas).catch(() => null) : null]);
+      return { canvas: front, front, back, anchor: { ...NO_ANCHOR, ...item.photo.anchor } };
+    }
+    const c = toCanvas(await loadImage(item.img));
+    if (item.placeholder) return { canvas: c, front: c, back: null, anchor: NO_ANCHOR };
+    try {   // 편집 안 한 상품 사진: 흰 배경 지우기 → 고리 자르기 → 걸 자리 찾기 (AI 누끼는 ERP 편집에서)
+      if (!isTransparent(c)) keyWhite(c);
+      const p = prepare(c, item.type);
+      if (p) return p;
+    } catch (e) { /* 다른 도메인 사진(CORS 없음)이면 그대로 */ }
+    return { canvas: c, front: c, back: null, anchor: NO_ANCHOR };
+  })().catch(() => null));
+  return prepCache.get(key);
 }
 
 /* ---------- 행거 하나 ---------- */
@@ -71,18 +55,18 @@ class Rail {
   constructor() {
     this.canvas = document.createElement('canvas'); this.canvas.className = 'r3c';
     this.labels = document.createElement('div'); this.labels.className = 'r3l';
+    this.hint = document.createElement('p'); this.hint.className = 'r3h';
+    this.hint.textContent = SMALL ? '옷을 누르면 앞으로 돌아요 · 한 번 더 누르면 자세히' : '옷에 마우스를 대면 앞으로 돌아요 · 누르면 자세히';
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
     r.setPixelRatio(Math.min(devicePixelRatio, SMALL ? 1.75 : 2));
     r.setClearColor(0x000000, 0);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+    r.localClippingEnabled = true;   // 봉 위로 올라간 모자 등은 봉 뒤로
     const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;   // 금속 반사에만
-    this.mat = {
-      steel: new THREE.MeshPhysicalMaterial({ color: 0x9a9ea3, metalness: 1, roughness: 0.34, anisotropy: 0.6, envMap: env, envMapIntensity: 0.55 }),
-      chrome: new THREE.MeshPhysicalMaterial({ color: 0xd6d7d9, metalness: 1, roughness: 0.15, envMap: env, envMapIntensity: 0.85 }),
-      plastic: new THREE.MeshPhysicalMaterial({ color: 0x0b0b0c, metalness: 0, roughness: 0.45, clearcoat: 0.25, clearcoatRoughness: 0.45, envMap: env, envMapIntensity: 0.5 })
-    };
+    this.steel = new THREE.MeshPhysicalMaterial({ color: 0x9a9ea3, metalness: 1, roughness: 0.34, anisotropy: 0.6, envMap: env, envMapIntensity: 0.55 });
+    this.wire = wireMaterial(env);
     const sc = this.scene = new THREE.Scene();
     sc.add(new THREE.HemisphereLight(0xffffff, 0xe6dfd4, 1.55));
     const sun = new THREE.DirectionalLight(0xf6f8ff, 2.4);            // 왼쪽 앞 창문빛
@@ -92,27 +76,41 @@ class Rail {
     Object.assign(sun.shadow.camera, { near: 0.5, far: 6 });
     this.sun = sun; sc.add(sun); sc.add(sun.target);
     const fill = new THREE.DirectionalLight(0xfff1df, 0.25); fill.position.set(1.4, 0.4, 1.4); sc.add(fill);
-    // 벽: 그림자만 그리는 투명 면 → 사이트의 흰 배경이 그대로 보인다
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), new THREE.ShadowMaterial({ color: 0x2c241c, opacity: 0.3 }));
-    wall.position.set(0, -1, -0.16); wall.receiveShadow = true; sc.add(wall);
+    // 벽: 그림자만 그리는 투명 면 → 사이트의 흰 배경이 그대로 보인다 (옆으로 걸린 옷 바로 뒤 30cm, 연하게)
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), new THREE.ShadowMaterial({ color: 0x2c241c, opacity: 0.2 }));
+    wall.position.set(0, -1, -0.3); wall.receiveShadow = true; sc.add(wall);
     this.camera = new THREE.PerspectiveCamera(24, 1, 0.1, 30);
     this.bar = null; this.rigs = []; this.key = null; this.BAR = 1.2; this.maxH = 60;   // key null: 옷 0벌인 행거도 첫 번엔 봉을 만든다
-    this.visible = false; this.kickAt = 0;
+    this.visible = false; this.focus = null; this.leaveT = 0; this.last = 0;
     this.io = new IntersectionObserver(es => { this.visible = es.some(e => e.isIntersecting); }, { rootMargin: '100px' });
     this.io.observe(this.canvas);
     this.ro = new ResizeObserver(() => this.resize());
-    // 마우스를 올리면 옷이 툭 흔들리고, 누르면 상품 화면으로
-    this.ray = new THREE.Raycaster(); this.ptr = new THREE.Vector2(); this.hover = null;
-    this.canvas.addEventListener('pointermove', e => { const g = this.pick(e); if (g && g !== this.hover) this.kick(g, 0.05); this.hover = g; this.canvas.style.cursor = g ? 'pointer' : ''; });
-    this.canvas.addEventListener('pointerleave', () => { this.hover = null; });
-    this.canvas.addEventListener('click', e => { const g = this.pick(e); if (g) { this.kick(g, 0.09); location.hash = g.item.href; } });
+    this.ray = new THREE.Raycaster(); this.ptr = new THREE.Vector2();
+    // 마우스: 대면 앞으로 돌고, 누르면 상품 화면. 손가락: 첫 탭은 돌리기, 같은 옷 한 번 더 누르면 상품 화면
+    const cv = this.canvas;
+    cv.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      const g = this.pick(e); clearTimeout(this.leaveT);
+      if (g) this.setFocus(g); else this.leaveT = setTimeout(() => this.setFocus(null), 350);
+      cv.style.cursor = g ? 'pointer' : '';
+    });
+    cv.addEventListener('pointerleave', () => { clearTimeout(this.leaveT); this.leaveT = setTimeout(() => this.setFocus(null), 350); });
+    cv.addEventListener('pointerdown', e => { this.down = [e.clientX, e.clientY]; });
+    cv.addEventListener('pointerup', e => {
+      if (!this.down || Math.hypot(e.clientX - this.down[0], e.clientY - this.down[1]) > 8) return;   // 끌기(옆 행거로 넘기기)는 무시
+      const g = this.pick(e);
+      if (e.pointerType === 'mouse') { if (g) { this.kick(g, 0.09); location.hash = g.item.href; } return; }
+      if (!g) return this.setFocus(null);
+      if (this.focus === g) location.hash = g.item.href; else { this.setFocus(g); this.kick(g, 0.06); }
+    });
+    // 키보드: 이름표 링크에 초점이 가면 그 옷이 앞으로
+    this.labels.addEventListener('focusin', e => { const g = this.rigs.find(x => x.label === e.target); if (g) this.setFocus(g); });
+    this.labels.addEventListener('focusout', () => { this.leaveT = setTimeout(() => this.setFocus(null), 350); });
   }
-  mesh(geo, mat, cast = true) { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; return m; }
-  tube(pts2, r, mat, map) { const pts = pts2.map(map); return this.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), pts.length * 2, r, 12, false), mat); }
   attach(box) {
     if (this.box !== box) {
       if (this.box) this.ro.unobserve(this.box);
-      this.box = box; box.append(this.canvas, this.labels); this.ro.observe(box);
+      this.box = box; box.append(this.canvas, this.labels, this.hint); this.ro.observe(box);
     }
     this.resize();
   }
@@ -120,57 +118,50 @@ class Rail {
     const r = this.canvas.getBoundingClientRect();
     this.ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.ray.setFromCamera(this.ptr, this.camera);
-    const hit = this.ray.intersectObjects(this.rigs.filter(g => g.garment).map(g => g.garment))[0];
-    return hit ? this.rigs.find(g => g.garment === hit.object) : null;
+    const hit = this.ray.intersectObjects(this.rigs.filter(g => g.garment).map(g => g.garment), true)[0];
+    if (!hit) return null;
+    let o = hit.object; while (o && !o.userData.rigOf) o = o.parent;
+    return o ? o.userData.rigOf : null;
   }
+  setFocus(g) { if (g !== this.focus) { this.focus = g; if (g) this.kick(g, 0.05); } }
   kick(g, a) { g.kick = a; g.kickAt = performance.now() / 1000; }
   buildBar() {
     if (this.bar) { this.scene.remove(this.bar); this.bar.traverse(o => o.geometry && o.geometry.dispose()); }
     const g = this.bar = new THREE.Group(), B = this.BAR;
-    const t = this.mesh(new THREE.CylinderGeometry(1.25 * CM, 1.25 * CM, B, 72), this.mat.steel); t.rotation.z = Math.PI / 2; g.add(t);
+    const mesh = (geo) => { const m = new THREE.Mesh(geo, this.steel); m.castShadow = true; m.receiveShadow = true; return m; };
+    const t = mesh(new THREE.CylinderGeometry(1.25 * CM, 1.25 * CM, B, 72)); t.rotation.z = Math.PI / 2; g.add(t);
     for (const s of [-1, 1]) {
       const x = s * (B / 2 - 3 * CM);
-      const w = this.mesh(new THREE.CylinderGeometry(0.07 * CM, 0.07 * CM, 3, 8), this.mat.steel); w.position.set(x, 1.5, 0); g.add(w);
-      const b = this.mesh(new THREE.SphereGeometry(0.55 * CM, 32, 16), this.mat.steel); b.position.set(x, -1.7 * CM, 0); g.add(b);
+      const w = mesh(new THREE.CylinderGeometry(0.07 * CM, 0.07 * CM, 3, 8)); w.position.set(x, 1.5, 0); g.add(w);
+      const b = mesh(new THREE.SphereGeometry(0.55 * CM, 32, 16)); b.position.set(x, -1.7 * CM, 0); g.add(b);
     }
     this.scene.add(g);
-    const sc = this.sun.shadow.camera; Object.assign(sc, { left: -B / 2 - 0.4, right: B / 2 + 0.4, top: 0.5, bottom: -1.5 }); sc.updateProjectionMatrix();
+    const sc = this.sun.shadow.camera; Object.assign(sc, { left: -B / 2 - 0.6, right: B / 2 + 0.6, top: 0.5, bottom: -1.6 }); sc.updateProjectionMatrix();
   }
-  /* items: [{ id, name, price, img, placeholder, hook, lit, state, href }] */
+  /* items: [{ id, nameHtml, priceText, img, placeholder, type, photo: {front, back, anchor} | null, lit, state, href }] */
   setItems(items) {
-    const key = items.map(i => `${i.id}|${i.img}|${i.hook}`).join(',');
+    const key = items.map(i => `${i.id}|${i.photo ? i.photo.front : i.img}|${i.type}`).join(',');
     if (key !== this.key) {
-      this.key = key;
+      this.key = key; this.focus = null;
       this.rigs.forEach(g => { this.scene.remove(g.rig); g.label.remove(); });
       this.rigs = [];
-      this.BAR = Math.max(1.2, items.length * SPACING + 0.42);
+      const n = items.length, span = Math.max(0, n - 1) * PITCH;
+      this.BAR = Math.max(1.2, span + 0.7);
       this.buildBar();
-      const n = items.length, span = this.BAR - 0.42;
       items.forEach((item, i) => {
-        const rig = new THREE.Group(); rig.position.x = n > 1 ? -span / 2 + span * i / (n - 1) : 0; this.scene.add(rig);
-        rig.add(this.tube(S_UV, 0.22 * CM, this.mat.chrome, ([u, v]) => new THREE.Vector3(u * Math.cos(TILT) * CM, v * CM, u * Math.sin(TILT) * CM)));
-        const swing = new THREE.Group(); swing.position.y = S_BOT * CM; rig.add(swing);
+        const rig = new THREE.Group(), baseX = -span / 2 + PITCH * i; rig.position.x = baseX; this.scene.add(rig);
         const label = document.createElement('a'); label.className = 'r3g'; this.labels.append(label);
-        const g = { item, rig, swing, label, garment: null, size: { w: 46, h: 60 }, phase: Math.random() * 6.28, kick: 0, kickAt: 0 };
+        const g = { item, rig, label, baseX, i, swing: null, swivel: null, garment: null, size: { w: 46, h: 60 }, yaw: YAW, dx: 0, phase: Math.random() * 6.28, kick: 0, kickAt: 0 };
         this.rigs.push(g);
-        garmentTextures(item.img, item.placeholder).then(tx => {
-          if (!tx || !this.rigs.includes(g)) return;
-          g.tx = tx; g.size = { w: tx.w, h: tx.h };
-          const geo = new THREE.PlaneGeometry(tx.w * CM, tx.h * CM, 40, 1), pos = geo.attributes.position;
-          for (let k = 0; k < pos.count; k++) { const x = pos.getX(k) / (tx.w * CM / 2); pos.setZ(k, -0.045 * x * x); }   // 몸통처럼 살짝 둥글게
-          geo.computeVertexNormals();
-          const m = new THREE.MeshStandardMaterial({ alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.14 });
-          const mesh = this.mesh(geo, m);
-          if (g.item.hook) {   // 사진에 옷걸이가 없으면 갈고리와 목만 (옷걸이 몸통은 옷 안에)
-            const neck = new THREE.Group();
-            neck.add(this.tube(HOOK, 0.3 * CM, this.mat.plastic, ([x, y]) => new THREE.Vector3(x * CM, y * CM, 0)));
-            const blk = this.mesh(new RoundedBoxGeometry(3.8 * CM, 2.2 * CM, 0.9 * CM, 3, 0.4 * CM), this.mat.plastic); blk.position.y = -1.1 * CM; neck.add(blk);
-            neck.position.set(NECK.x * CM, (NECK.y - S_BOT) * CM, 0); swing.add(neck);
-            mesh.position.set(NECK.x * CM, (NECK.y - S_BOT - 0.4) * CM - tx.h * CM / 2, 0.6 * CM);
-          } else {
-            mesh.position.set(0, -0.2 * CM - tx.h * CM / 2, 0.3 * CM);
-          }
-          swing.add(mesh); g.garment = mesh;
+        prepFor(item).then(p => {
+          if (!p || !this.rigs.includes(g)) return;
+          const gm = garmentMesh(p.canvas, p.anchor, item.type, { front: p.front, back: p.back });
+          gm.userData.rigOf = g;
+          const L = gm.userData.layers;
+          g.tex = { front: { on: L.front.material.map, off: null, src: p.front }, back: L.back ? { on: L.back.material.map, off: null, src: p.back } : null };
+          const swing = hangOnBar(gm, item.type, this.wire);   // 고리는 봉에 걸리고, 흔들림 축도 봉
+          g.swing = swing; g.swivel = swing.userData.swivel; g.swivel.rotation.y = g.yaw;
+          g.garment = gm; g.size = gm.userData.size; rig.add(swing);
           this.maxH = Math.max(...this.rigs.map(r => r.size.h)); this.resize();
           this.applyLit(g);
         });
@@ -183,14 +174,17 @@ class Rail {
   }
   applyLit(g) {
     const it = g.item;
-    g.label.href = it.href; g.label.className = 'r3g' + (it.lit ? '' : ' off');
-    g.label.setAttribute('aria-label', `${it.name} · ${it.state}`);
+    g.label.href = it.href; g.label.className = 'r3g' + (it.lit ? '' : ' off') + (this.focus === g ? ' on' : '');
+    g.label.setAttribute('aria-label', `${it.name || ''} · ${it.state}`);
     g.label.innerHTML = `<b>${it.nameHtml}</b>${it.priceText ? `<span class="p">${it.priceText}</span>` : ''}<span class="s"><i></i>${it.state}</span>`;
-    if (g.garment && g.tx) {
-      const map = it.lit ? g.tx.on : g.tx.off, m = g.garment.material;
+    if (!g.garment || !g.tex) return;
+    for (const k of ['front', 'back']) {
+      const t = g.tex[k]; if (!t) continue;
+      if (!it.lit && !t.off) { t.off = new THREE.CanvasTexture(pale(t.src)); t.off.colorSpace = THREE.SRGBColorSpace; t.off.anisotropy = 8; }
+      const map = it.lit ? t.on : t.off, m = g.garment.userData.layers[k].material;
       if (m.map !== map) { m.map = map; m.emissiveMap = map; m.needsUpdate = true; }
-      g.garment.castShadow = !!it.lit;   // 감지 안 된 옷: 흐리게, 그림자 없이
     }
+    g.garment.traverse(o => { if (o.isMesh) o.castShadow = !!it.lit; });   // 감지 안 된 옷: 흐리게, 그림자 없이
   }
   resize() {
     if (!this.box) return;
@@ -198,39 +192,47 @@ class Rail {
     this.renderer.setSize(w, h, false);
     const cam = this.camera; cam.aspect = w / h;
     const v = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(v) * cam.aspect);
-    const top = 0.07, bottom = -(0.09 + this.maxH * CM + (SMALL ? 0.2 : 0.16));   // 아래는 이름표 자리
+    const top = 0.07, bottom = -(0.08 + this.maxH * CM + (SMALL ? 0.22 : 0.18));   // 아래는 이름표 자리
     if (SMALL) {
-      const want = Math.round(Math.min(innerHeight * 0.72, Math.max(300, w * (top - bottom + 0.06) / (this.BAR + 0.16))));
+      const want = Math.round(Math.min(innerHeight * 0.72, Math.max(320, w * (top - bottom + 0.06) / (this.BAR + 0.16))));
       // 높이는 상자마다 다음 프레임에 (레일을 다시 그리면 상자가 새로 생김 / ResizeObserver 안에서 바로 바꾸면 경고)
       if (this.box.style.height !== want + 'px') { const box = this.box; requestAnimationFrame(() => { box.style.height = want + 'px'; }); }
       if (Math.abs(this.box.clientHeight - want) > 2) return;
     }
-    const dist = Math.max((this.BAR / 2 + 0.08) / Math.tan(hf), ((top - bottom) / 2) / Math.tan(v));
+    const dist = Math.max((this.BAR / 2 + 0.1) / Math.tan(hf), ((top - bottom) / 2) / Math.tan(v));
     const ty = (top + bottom) / 2;
     cam.position.set(-0.045 * dist, ty + 0.075 * dist, dist); cam.lookAt(0, ty, 0); cam.updateProjectionMatrix();
-    this.labelW = Math.max(70, Math.min(220, (SPACING / (2 * dist * Math.tan(hf))) * w - 10));
   }
   frame(t) {
     if (!this.visible || !this.canvas.isConnected) return;
+    const dt = Math.min(0.05, t - (this.last || t)); this.last = t;
+    const k8 = REDUCE ? 1 : 1 - Math.exp(-dt * 9);
     const v3 = this.v3 || (this.v3 = new THREE.Vector3()), W = this.box.clientWidth, H = this.box.clientHeight;
+    const f = this.focus;
     for (const g of this.rigs) {
+      // 앞으로 돈 옷은 정면, 양옆은 비켜난다
+      const tYaw = f === g ? 0 : YAW, tDx = !f || f === g ? 0 : g.i < f.i ? -SPREAD : SPREAD;
+      g.yaw += (tYaw - g.yaw) * k8; g.dx += (tDx - g.dx) * k8;
+      g.rig.position.x = g.baseX + g.dx;
+      const on = f === g;
+      if (g.label.classList.contains('on') !== on) g.label.classList.toggle('on', on);
+      if (!g.swing) continue;
       const idle = REDUCE || !g.item.lit ? 0 : 0.006 * Math.sin(t * 1.7 + g.phase);
-      const dt = t - g.kickAt, k = REDUCE ? 0 : g.kick * Math.exp(-dt * 1.4) * Math.sin(dt * 5.2);
-      g.swing.rotation.z = idle + k; g.swing.rotation.x = 0.5 * (idle + k);
-      const gy = g.garment ? g.garment.position.y - g.size.h * CM / 2 : -(0.09 + 0.6);
-      const gx = g.garment ? g.garment.position.x : 0;
-      v3.set(gx, gy, 0); g.swing.localToWorld(v3); v3.project(this.camera);
+      const kt = t - g.kickAt, k = REDUCE ? 0 : g.kick * Math.exp(-kt * 1.4) * Math.sin(kt * 5.2);
+      g.swivel.rotation.y = g.yaw; g.swivel.rotation.z = 0.5 * (idle + k);
+      g.swing.rotation.x = 0.6 * (idle + k);                 // 봉을 축으로 앞뒤로 흔들림
+      v3.set(0, -g.size.h * CM / 2, 0); g.garment.localToWorld(v3); v3.project(this.camera);   // 이름표: 옷 밑단 아래
       g.label.style.left = ((v3.x + 1) / 2 * W) + 'px';
       g.label.style.top = ((1 - v3.y) / 2 * H + 10) + 'px';
-      g.label.style.width = this.labelW + 'px';
     }
+    this.hint.classList.toggle('gone', !!f || !this.rigs.length);
     this.renderer.render(this.scene, this.camera);
   }
   dispose() {
     this.io.disconnect(); this.ro.disconnect();
     this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.renderer.dispose(); this.renderer.forceContextLoss();
-    this.canvas.remove(); this.labels.remove();
+    this.canvas.remove(); this.labels.remove(); this.hint.remove();
   }
 }
 

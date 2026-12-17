@@ -29,7 +29,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offse
 .r3box{position:relative;height:clamp(440px,62vh,660px);margin-top:0}
 .r3c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .r3l{position:absolute;inset:0;pointer-events:none}
-.r3g{position:absolute;left:0;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;text-align:center;text-decoration:none;color:var(--ink);pointer-events:auto}
+.r3g{position:absolute;left:0;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;text-align:center;text-decoration:none;color:var(--ink);pointer-events:none;opacity:0;transition:opacity .25s;width:max-content;max-width:220px}
+.r3g.on,.r3g:focus-visible{opacity:1;pointer-events:auto}
+.r3h{position:absolute;left:0;right:0;bottom:6px;margin:0;text-align:center;font-size:12px;color:var(--mute);transition:opacity .3s;pointer-events:none}.r3h.gone{opacity:0}
 .r3g b{font-size:14px;font-weight:500;word-break:keep-all;line-height:1.35}
 .r3g .p{margin-top:2px;font-size:13px;color:var(--soft)}
 .r3g .s{margin-top:6px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500}
@@ -225,7 +227,7 @@ main{min-height:calc(100vh - 84px);display:flex;flex-direction:column}
    운영 설정 — 다른 Supabase로 옮길 때는 아래 두 줄만 바꾸면 됩니다.
    ================================================================ */
 const CONFIG = {
-  supabaseUrl: 'https://hnnsiqgiibqgiyskdxyj.supabase.co',
+  supabaseUrl: 'https://hnnsiqgiibqgiyskdxyj.supabase.co',   // 사진 저장소(STORE)도 이 주소 아래
   supabaseKey: 'sb_publishable_ylnOekVqABfCQRtqlPL-lg_tOPEOHLF',
   assetBase: '',   // DB의 image_url(/products/...)은 이 사이트(egonhaus.kr)에서 바로 읽는다
   staffDashboard: '/erp',
@@ -278,6 +280,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const won = n => n.toLocaleString('ko-KR') + '원';
 /* 사진이 아직 없는 옷: 옷걸이 실루엣 + '사진 준비 중' (깨진 이미지 대신) */
 const NO_PHOTO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="240" viewBox="0 0 200 240"><rect x="10" y="8" width="180" height="224" rx="6" fill="#f1f2f3"/><text x="100" y="126" font-family="sans-serif" font-size="14" fill="#9aa0a5" text-anchor="middle">사진 준비 중</text></svg>');
+const PHOTO_BASE = CONFIG.supabaseUrl + '/storage/v1/object/public/garments/';   // ERP 사진 편집이 저장한 옷 사진
 const IMG = f => { f = String(f || ''); if (!f) return NO_PHOTO; if (/^https:\/\//.test(f)) return f; if (f.startsWith('/')) return CONFIG.assetBase + f; return '/egon/images/' + f.replace(/[^\w.-]/g, ''); };
 const byId = id => PRODUCTS.find(p => p.id === id);
 const hangerOf = id => HANGERS.find(h => h.items.includes(id)) || HANGERS[0];
@@ -416,7 +419,7 @@ function renderRail(idx) {
     panels.forEach((pn, k) => {
       const box = pn.querySelector('.r3box'), h = HANGERS[k]; if (!box || !h) return;
       window.EGON3D.mount(box, h.id, h.items.map(byId).filter(Boolean).map(p => ({
-        id: p.id, nameHtml: esc(p.name), priceText: p.price ? won(p.price) : '', img: IMG(p.img), placeholder: !p.img, hook: !!p.hook,
+        id: p.id, name: p.name, nameHtml: esc(p.name), priceText: p.price ? won(p.price) : '', img: IMG(p.img), placeholder: !p.img, type: p.type || 'top', photo: p.photo || null,
         lit: p.on && !S.scanning, state: S.scanning ? '찾는 중' : p.on ? '인식됨' : '감지 안 됨', href: '#product-' + slug(p.id)
       })));
     });
@@ -859,8 +862,9 @@ function fromRow(r) {
   return {
     id: r.id, name: r.name, price: r.price || null, color: r.color || '', colorHex: COLOR_HEX[r.color] || '#8a8a8a',
     brand: r.brand && r.brand !== 'POSTIC STUDIO' ? r.brand : '', material: r.material || '—', gate: '—',
-    img: CUTOUTS[r.id] || r.image_url || '', hook: true, on: false, sizes: r.sizes || {},
-    type: /하의|bottom|pants|팬츠|바지|스커트|skirt/i.test(cat) ? 'bottom' : 'top',
+    img: CUTOUTS[r.id] || (r.photo && r.photo.front ? PHOTO_BASE + r.photo.front : r.image_url) || '', hook: true, on: false, sizes: r.sizes || {},
+    photo: r.photo && r.photo.front ? { front: PHOTO_BASE + r.photo.front, back: r.photo.back ? PHOTO_BASE + r.photo.back : null, anchor: r.photo.anchor || {} } : null,   // ERP 사진 편집 결과 (앞판·뒤판·걸 자리)
+    type: r.garment_type || (/하의|bottom|pants|팬츠|바지|스커트|skirt/i.test(cat) ? 'bottom' : 'top'),
     hanger: r.hanger || 'HG-01', order: r.sort || 0, major: r.major, minor: r.minor
   };
 }
@@ -909,7 +913,7 @@ async function start() {
   if (!window.supabase) { LIVE.error = 'lib'; return; }
   SB = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, { auth: { persistSession: false } });
   const [{ data: rows, error }, { data: st }] = await Promise.all([
-    SB.from('products').select('id,name,brand,price,color,material,category,image_url,sizes,hanger,sort,major,minor,status').eq('status', 'active').order('sort'),
+    SB.from('products').select('id,name,brand,price,color,material,category,image_url,sizes,hanger,sort,major,minor,status,garment_type,photo').eq('status', 'active').order('sort'),
     SB.from('settings').select('rssi_threshold,online_seconds').eq('id', 1).maybeSingle()
   ]);
   if (error || !rows) { LIVE.error = 'load'; showToast('매장 데이터를 불러오지 못해 예시 화면을 보여드려요.'); route(); return; }
@@ -923,7 +927,7 @@ async function start() {
   await tick(); route();
   setInterval(tick, CONFIG.pollMs);
   setInterval(() => syncOrders(), 4000); syncOrders();
-  setInterval(async () => { const { data } = await SB.from('products').select('id,name,brand,price,color,material,category,image_url,sizes,hanger,sort,major,minor,status').eq('status', 'active').order('sort'); if (data && JSON.stringify(data) !== JSON.stringify(start._last)) { start._last = data; applyProducts(data); await tick(); refresh(); } }, 30000);
+  setInterval(async () => { const { data } = await SB.from('products').select('id,name,brand,price,color,material,category,image_url,sizes,hanger,sort,major,minor,status,garment_type,photo').eq('status', 'active').order('sort'); if (data && JSON.stringify(data) !== JSON.stringify(start._last)) { start._last = data; applyProducts(data); await tick(); refresh(); } }, 30000);
   start._last = rows;
   try { SB.rpc('track_event', { p_device: DEVICE, p_type: 'view_home', p_product: null }); } catch (e) {}
 }

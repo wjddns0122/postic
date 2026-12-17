@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { beaconChoices, crowdedNear, defaultBeacon, HANGER_IDS, numberBeacons, reachLabel, type NearbyTag } from './model'
+import { readFileSync } from 'node:fs'
+import { beaconChoices, crowdedNear, defaultBeacon, HANGER_IDS, numberBeacons, photoUrl, reachLabel, type NearbyTag } from './model'
 
 const t = (mac: string, rssi: number, product: { id: string; name: string; hanger: string } | null = null): NearbyTag => ({
   mac, rssi, seen_at: '2026-12-17T09:00:00Z', product_id: product?.id ?? null, product_name: product?.name ?? null, hanger: product?.hanger ?? null,
@@ -85,5 +86,20 @@ describe('reachLabel', () => {
     expect(reachLabel(-63)).toBe('조금 멀리')
     expect(reachLabel(-70)).toBe('조금 멀리')
     expect(reachLabel(-80)).toBe('멀리')
+  })
+})
+
+describe('photoUrl', () => {
+  it('builds the public storage address of an edited photo', () => {
+    expect(photoUrl('AB-0001/17-front.webp', 'https://x.supabase.co')).toBe('https://x.supabase.co/storage/v1/object/public/garments/AB-0001/17-front.webp')
+    expect(photoUrl(null, 'https://x.supabase.co')).toBeNull()
+  })
+})
+
+describe('photo modules shared with the customer page', () => {
+  it('keeps public/egon copies identical to src/photo (customer page loads them without a build)', () => {
+    for (const f of ['garment.js', 'hang3d.js']) {
+      expect(readFileSync(`public/egon/${f}`, 'utf8'), f).toBe(readFileSync(`src/photo/${f}`, 'utf8'))
+    }
   })
 })
