@@ -374,3 +374,20 @@ export function ownerCells(
 export function restoreNote(snapshot: Snapshot, sku: string): string {
   return snapshot[sku] ? '지운 줄을 되살렸어요. 없애려면 판매상태를 보관으로 바꿔 주세요' : ''
 }
+
+/**
+ * 동기화 중 시트를 다시 읽었을 때 처음과 다른 첫 칸 (없으면 null).
+ * names = F열, codes = V열(상품코드)을 3행부터 다시 읽은 값. 'F7'·'V12'처럼 시트 위치로, 줄이 늘었으면 'grew:F9'.
+ */
+export function rowsDiff(expected: { name: string[]; code: string[] }, names: unknown[][], codes: unknown[][]): string | null {
+  const col = (letter: string, got: unknown[][], want: string[]) => {
+    for (let i = 0; i < got.length; i++) {
+      const v = String(got[i]?.[0] ?? '').trim();
+      if (i >= want.length) { if (v !== '') return `grew:${letter}${i + 3}`; continue; }
+      if (v !== want[i]) return `${letter}${i + 3}`;
+    }
+    for (let i = got.length; i < want.length; i++) if (want[i] !== '') return `${letter}${i + 3}`;
+    return null;
+  };
+  return col('F', names, expected.name) ?? col('V', codes, expected.code);
+}

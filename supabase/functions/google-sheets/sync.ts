@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { buildFeed, type FeedRow } from "../_shared/inventory.ts";
 import { loadInventoryInput } from "../_shared/inventory-load.ts";
-import { COL, type DbRow, type LedgerFields, ownerCells, planSync, restoreNote, toCells } from "../_shared/ledger.ts";
+import { COL, type DbRow, type LedgerFields, ownerCells, planSync, restoreNote, rowsDiff, toCells } from "../_shared/ledger.ts";
 
 /** 재고 탭 배치 버전. 3 = 원장 + U열 행거 (2026-12-17). 올리면 다음 동기화가 DB 기준으로 탭을 다시 쓴다 */
 const LAYOUT = 3;
@@ -118,18 +118,13 @@ function systemCells(feed: Map<string, FeedRow>, productId: string | undefined, 
 }
 
 /** 시트에서 이름(F)·코드(U) 열만 다시 읽어 줄이 밀리지 않았는지 확인 */
-async function sameRows(token: string, id: string, sheetId: number, expected: { name: string[]; code: string[] }) {
+/** 시트를 다시 읽어 처음 읽은 상품명(F)·상품코드(V)와 다른 첫 칸 ('F7' 등). 같으면 null */
+async function rowsMovedAt(token: string, id: string, sheetId: number, expected: { name: string[]; code: string[] }) {
   const [names, codes] = await valuesByFilter(token, id, [
     { sheetId, startRowIndex: 2, startColumnIndex: 5, endColumnIndex: 6 },
     { sheetId, startRowIndex: 2, startColumnIndex: COL.code, endColumnIndex: COL.code + 1 },
   ]);
-  const norm = (rows: unknown[][], n: number) => {
-    const out = Array.from({ length: n }, (_, i) => String(rows[i]?.[0] ?? "").trim());
-    return rows.length <= n ? out : null; // 줄이 늘었다
-  };
-  const a = norm(names, expected.name.length);
-  const b = norm(codes, expected.code.length);
-  return a !== null && b !== null && a.every((v, i) => v === expected.name[i]) && b.every((v, i) => v === expected.code[i]);
+  return rowsDiff(expected, names, codes);
 }
 
 export async function runSync(sb: SupabaseClient, opts: { force?: boolean } = {}): Promise<{ skipped?: string; ok?: true; error?: string }> {
@@ -223,8 +218,9 @@ export async function runSync(sb: SupabaseClient, opts: { force?: boolean } = {}
 
     // 새 상품 코드를 먼저 시트에 쓴다: 반영이 중간에 실패해도 다음 차례에 같은 코드로 다시 만들어 중복이 안 생긴다
     if (plan.creates.length) {
-      if (!(await sameRows(token, l.spreadsheet_id, ids.inventory, expected))) {
-        await finish({ ...patch, sales_rows: l.sales_rows, error: "rows_moved" });
+      const moved = await rowsMovedAt(token, l.spreadsheet_id, ids.inventory, expected);
+      if (moved) {
+        await finish({ ...patch, sales_rows: l.sales_rows, error: `rows_moved:${moved}` });   // 어느 칸이 엇갈렸는지 (내용은 남기지 않는다)
         return { ok: true };
       }
       await batchUpdate(token, l.spreadsheet_id, ledgerCellRequests({
@@ -268,10 +264,11 @@ export async function runSync(sb: SupabaseClient, opts: { force?: boolean } = {}
       .map((r) => fullRow(r, restoreNote(ledger.snapshot, r.sku_id))); // ERP에서 새로 만든 상품은 알림 없이 붙는다
     const alertCount = system.filter((s) => s[2]).length + plan.restore.filter((s) => restoreNote(ledger.snapshot, s)).length;
 
-    if (!(await sameRows(token, l.spreadsheet_id, ids.inventory, expected))) {
+    const movedAfter = await rowsMovedAt(token, l.spreadsheet_id, ids.inventory, expected);
+    if (movedAfter) {
       // 사장님이 막 줄을 넣거나 옮겼다: DB는 반영됐고, 시트는 다음 차례에 맞춘다(스냅샷은 그대로)
       await batchUpdate(token, l.spreadsheet_id, sales.requests);
-      await finish({ ...patch, last_synced_at: now.toISOString(), sales_rows: sales.count, error: "rows_moved" });
+      await finish({ ...patch, last_synced_at: now.toISOString(), sales_rows: sales.count, error: `rows_moved:${movedAfter}` });
       return { ok: true };
     }
 
