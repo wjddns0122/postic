@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { buildFeed, type FeedRow } from "../_shared/inventory.ts";
 import { loadInventoryInput } from "../_shared/inventory-load.ts";
-import { type DbRow, type LedgerFields, ownerCells, planSync, toCells } from "../_shared/ledger.ts";
+import { type DbRow, type LedgerFields, ownerCells, planSync, restoreNote, toCells } from "../_shared/ledger.ts";
 import { pages } from "../_shared/pages.ts";
 import { buildSales, kstMonthStart, SALES_LIMIT, type SaleOrder } from "../_shared/sales.ts";
 import {
@@ -261,8 +261,8 @@ export async function runSync(sb: SupabaseClient, opts: { force?: boolean } = {}
     const restored = plan.restore
       .map((s) => after.rows.find((r) => r.sku_id === s))
       .filter((r): r is LedgerRow => Boolean(r))
-      .map((r) => fullRow(r, "지운 줄을 되살렸어요. 없애려면 판매상태를 보관으로 바꿔 주세요"));
-    const alertCount = system.filter((s) => s[2]).length + restored.length;
+      .map((r) => fullRow(r, restoreNote(ledger.snapshot, r.sku_id))); // ERP에서 새로 만든 상품은 알림 없이 붙는다
+    const alertCount = system.filter((s) => s[2]).length + plan.restore.filter((s) => restoreNote(ledger.snapshot, s)).length;
 
     if (!(await sameRows(token, l.spreadsheet_id, ids.inventory, expected))) {
       // 사장님이 막 줄을 넣거나 옮겼다: DB는 반영됐고, 시트는 다음 차례에 맞춘다(스냅샷은 그대로)

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { erp } from '../client'
 import { check, loadGoogleSheet, receiveStock } from '../api'
-import { formatDelta, reasonLabel, roleAtLeast, seoulStamp, sheetLocked, type GoogleSheetStatus } from '../model'
+import { formatDelta, reasonLabel, roleAtLeast, seoulStamp, sheetLinked, type GoogleSheetStatus } from '../model'
 import { Badge, BTN_PRIMARY, BTN_QUIET, BTN_TEXT, Empty, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, TABLE, TableBox, Tabs, TD, TH, useAction, useLoad, useMe } from '../ui'
 
 type Row = { sku_id: string; product_name: string; size: string; on_hand: number; reorder_point: number; low: boolean; active: boolean }
@@ -73,7 +73,7 @@ export default function Stock() {
   const { data, error, setError, reload } = useLoad(loadStock, [], 10_000) // 시트 수정이 10초 안에 보이게
   const { busy, run } = useAction(reload, setError)
 
-  const locked = sheetLocked(data?.sheet ?? null)
+  const linked = sheetLinked(data?.sheet ?? null)
   const sheetUrl = data?.sheet?.connected ? data.sheet.url : null
   const rows = (data?.rows ?? []).filter((r) => r.active && (filter === 'all' || r.low))
   const total = (data?.rows ?? []).filter((r) => r.active).reduce((s, r) => s + Math.max(r.on_hand, 0), 0)
@@ -94,15 +94,15 @@ export default function Stock() {
       <PageHeader
         title="재고"
         sub={
-          locked
-            ? `판매 중 SKU 기준 ${total}벌 · 구글시트에서 관리 중이에요. 재고는 시트에서 고치면 10초 안에 여기 반영돼요.`
+          linked
+            ? `판매 중 SKU 기준 ${total}벌 · 구글시트와 연결돼 있어요. 여기서 입고·조정해도, 시트에서 고쳐도 10초 안에 서로 맞춰져요.`
             : `판매 중 SKU 기준 ${total}벌 · 재고 수량은 입출고 기록을 더한 값이에요.`
         }
         actions={
-          locked &&
+          linked &&
           sheetUrl && (
-            <a href={sheetUrl} target="_blank" rel="noreferrer" className={`${BTN_PRIMARY} inline-flex items-center`}>
-              시트에서 고치기 ↗
+            <a href={sheetUrl} target="_blank" rel="noreferrer" className={`${BTN_QUIET} inline-flex items-center`}>
+              시트 열기 ↗
             </a>
           )
         }
@@ -159,7 +159,7 @@ export default function Stock() {
                           {r.on_hand <= 0 ? <Badge tone="critical">품절</Badge> : r.low ? <Badge tone="caution">부족</Badge> : <Badge tone="ok">정상</Badge>}
                         </td>
                         <td className={`${TD} text-right`}>
-                          {!locked && open?.sku !== r.sku_id && (
+                          {open?.sku !== r.sku_id && (
                             <div className="flex justify-end gap-2">
                               <button type="button" onClick={() => setOpen({ sku: r.sku_id, mode: 'receive' })} className={BTN_QUIET} aria-label={`${r.sku_id} 입고`}>
                                 입고
@@ -201,7 +201,7 @@ export default function Stock() {
           </Panel>
         </div>
       )}
-      {!manager && !locked && <p className="m-0 text-xs text-sub">실사로 맞추기(재고 조정·분실)는 매니저 이상만 할 수 있어요.</p>}
+      {!manager && <p className="m-0 text-xs text-sub">실사로 맞추기(재고 조정·분실)는 매니저 이상만 할 수 있어요.</p>}
     </>
   )
 }

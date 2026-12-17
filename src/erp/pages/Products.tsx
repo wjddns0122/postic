@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { erp } from '../client'
 import { check, loadGoogleSheet } from '../api'
-import { formatMac, formatWon, roleAtLeast, sheetLocked, type GoogleSheetStatus } from '../model'
+import { formatMac, formatWon, roleAtLeast, sheetLinked, type GoogleSheetStatus } from '../model'
 import { Badge, BTN_LINE, BTN_PRIMARY, BTN_QUIET, BTN_TEXT, Empty, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, TABLE, TableBox, Tabs, TD, TH, useAction, useLoad, useMe, type Tone } from '../ui'
 
 type Status = 'active' | 'hidden' | 'archived'
@@ -287,7 +287,7 @@ export default function Products() {
   const { data, error, setError, reload } = useLoad(loadAll, [], 10_000) // 시트에서 고친 값이 10초 안에 보이게
   const { busy, run } = useAction(reload, setError)
 
-  const locked = sheetLocked(data?.sheet ?? null)
+  const linked = sheetLinked(data?.sheet ?? null)
   const sheetUrl = data?.sheet?.connected ? data.sheet.url : null
   const products = data?.products ?? []
   const count = (s: Status) => products.filter((p) => p.status === s).length
@@ -316,26 +316,27 @@ export default function Products() {
       <PageHeader
         title="상품"
         sub={
-          locked
-            ? `${products.length}개 · 구글시트에서 관리 중이에요. 상품 정보·재고는 시트에서 고치면 10초 안에 여기 반영돼요. 사진·태그는 여기서 바꿔요.`
+          linked
+            ? `${products.length}개 · 구글시트와 연결돼 있어요. 여기서 고쳐도, 시트에서 고쳐도 10초 안에 서로 맞춰져요.`
             : `${products.length}개 · 새 상품은 '숨김'으로 만들어지고, 판매 중으로 바꾸면 손님에게 보여요.`
         }
         actions={
-          locked && sheetUrl ? (
-            <a href={sheetUrl} target="_blank" rel="noreferrer" className={`${BTN_PRIMARY} inline-flex items-center`}>
-              시트에서 고치기 ↗
-            </a>
-          ) : (
-            canEdit && (
+          <div className="flex flex-wrap items-center gap-2">
+            {linked && sheetUrl && (
+              <a href={sheetUrl} target="_blank" rel="noreferrer" className={`${BTN_QUIET} inline-flex items-center`}>
+                시트 열기 ↗
+              </a>
+            )}
+            {canEdit && (
               <button type="button" onClick={() => setCreating((v) => !v)} className={BTN_PRIMARY}>
                 상품 등록
               </button>
-            )
-          )
+            )}
+          </div>
         }
       />
       <ErrorBox message={error} />
-      {creating && !locked && (
+      {creating && (
         <form onSubmit={create} className="flex flex-wrap items-end gap-3 border border-ink bg-surface p-5">
           <div className="flex flex-col gap-1">
             <label htmlFor="c-name" className="text-xs font-medium text-sub">
@@ -430,7 +431,7 @@ export default function Products() {
               </TableBox>
             )}
           </Panel>
-          {current && <Detail key={current.id} p={current} skus={skusOf(current.id)} canEdit={canEdit && !locked} canEditTag={canEdit} busy={busy} run={run} />}
+          {current && <Detail key={current.id} p={current} skus={skusOf(current.id)} canEdit={canEdit} canEditTag={canEdit} busy={busy} run={run} />}
         </div>
       )}
       {!canEdit && <p className="m-0 text-xs text-sub">상품 정보 수정은 매니저 이상만 할 수 있어요.</p>}
