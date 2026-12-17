@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { erp } from '../client'
 import { check, loadGoogleSheet } from '../api'
-import { formatMac, formatWon, roleAtLeast, sheetLinked, type GoogleSheetStatus } from '../model'
+import { deleteNotice, deleteQuestion, formatMac, formatWon, roleAtLeast, sheetLinked, type GoogleSheetStatus } from '../model'
 import { Badge, BTN_LINE, BTN_PRIMARY, BTN_QUIET, BTN_TEXT, Empty, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, TABLE, TableBox, Tabs, TD, TH, useAction, useLoad, useMe, type Tone } from '../ui'
 
 type Status = 'active' | 'hidden' | 'archived'
@@ -98,7 +98,7 @@ const LEDGER_FIELDS: [keyof Product, string][] = [
   ['sales_channel', '판매채널'],
 ]
 
-function Detail({ p, skus, canEdit, canEditTag, busy, run }: { p: Product; skus: Sku[]; canEdit: boolean; canEditTag: boolean; busy: string | null; run: (key: string, fn: () => Promise<unknown>) => Promise<boolean> }) {
+function Detail({ p, skus, canEdit, canEditTag, busy, run, onDeleted }: { p: Product; skus: Sku[]; canEdit: boolean; canEditTag: boolean; busy: string | null; run: (key: string, fn: () => Promise<unknown>) => Promise<boolean>; onDeleted: (notice: string) => void }) {
   const [form, setForm] = useState(p)
   const [size, setSize] = useState('')
   const [mac, setMac] = useState('')
@@ -271,6 +271,28 @@ function Detail({ p, skus, canEdit, canEditTag, busy, run }: { p: Product; skus:
           </form>
         )}
       </div>
+
+      {canEdit && (
+        <div className="flex items-center justify-between gap-3 border-t border-ink p-5">
+          <span className="text-xs text-sub">주문 기록이 없으면 완전히 지우고, 있으면 보관해요.</span>
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={async () => {
+              if (!window.confirm(deleteQuestion(p.name))) return
+              let mode: 'deleted' | 'archived' = 'deleted'
+              const ok = await run(`delete:${p.id}`, async () => {
+                const r = check(await erp.rpc('erp_delete_product', { p_product: p.id })) as { mode: 'deleted' | 'archived' }
+                mode = r.mode
+              })
+              if (ok) onDeleted(deleteNotice(mode, p.name))
+            }}
+            className={`${BTN_LINE} border-critical-text text-critical-text`}
+          >
+            삭제
+          </button>
+        </div>
+      )}
     </aside>
   )
 }
@@ -281,6 +303,7 @@ export default function Products() {
   const [tab, setTab] = useState<'all' | Status>('all')
   const [q, setQ] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
   const [newPrice, setNewPrice] = useState('')
@@ -336,6 +359,7 @@ export default function Products() {
         }
       />
       <ErrorBox message={error} />
+      {notice && <p role="status" className="m-0 text-sm text-ok-text">{notice}</p>}
       {creating && (
         <form onSubmit={create} className="flex flex-wrap items-end gap-3 border border-ink bg-surface p-5">
           <div className="flex flex-col gap-1">
@@ -431,7 +455,7 @@ export default function Products() {
               </TableBox>
             )}
           </Panel>
-          {current && <Detail key={current.id} p={current} skus={skusOf(current.id)} canEdit={canEdit} canEditTag={canEdit} busy={busy} run={run} />}
+          {current && <Detail key={current.id} p={current} skus={skusOf(current.id)} canEdit={canEdit} canEditTag={canEdit} busy={busy} run={run} onDeleted={(msg) => { setNotice(msg); setSelected(null) }} />}
         </div>
       )}
       {!canEdit && <p className="m-0 text-xs text-sub">상품 정보 수정은 매니저 이상만 할 수 있어요.</p>}

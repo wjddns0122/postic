@@ -307,3 +307,9 @@ export function pickTag(rows: NearbyTag[], productId: string): TagPick {
 
 /** MAC 끝 네 자리 (태그 뒷면 스티커와 맞춰 보기 쉽게) */
 export const shortMac = (mac: string | null) => (mac ? `…${mac.slice(-4, -2)}:${mac.slice(-2)}` : '없음')
+
+/* ---------- 옷 삭제 ---------- */
+export const deleteQuestion = (name: string) =>
+  `'${name}'을(를) 정말 삭제할까요?\n\n주문 기록이 없으면 ERP와 구글시트에서 완전히 지워져요(되돌릴 수 없어요).\n주문 기록이 있으면 판매 기록을 지키려고 보관(숨김)으로 바뀌어요.`
+export const deleteNotice = (mode: 'deleted' | 'archived', name: string) =>
+  mode === 'deleted' ? `${name}을(를) ERP와 시트에서 지웠어요.` : `${name}은(는) 주문 기록이 있어서 보관(숨김)으로 바꿨어요. 시트에서도 빠져요.`
