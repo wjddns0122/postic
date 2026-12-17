@@ -288,24 +288,7 @@ export const HANGER_IDS = ['HG-01', 'HG-02', 'HG-03', 'HG-04'] as const
 /** erp_tag_nearby 한 줄: 게이트 가까이 잡힌 태그 (등록된 태그면 어느 옷인지) */
 export type NearbyTag = { mac: string; rssi: number; seen_at: string; product_id: string | null; product_name: string | null; hanger: string | null }
 
-export type TagPick =
-  | { kind: 'none' }
-  | { kind: 'new'; mac: string; rssi: number; crowded: boolean }
-  | { kind: 'self'; mac: string; rssi: number }
-  | { kind: 'other'; mac: string; rssi: number; productId: string; productName: string; hanger: string | null; crowded: boolean }
-
-/** 가장 가까운(신호 센) 태그 하나. 두 번째가 6dB 안이면 '하나만 대 주세요'(crowded) */
-export function pickTag(rows: NearbyTag[], productId: string): TagPick {
-  const sorted = [...rows].sort((a, b) => b.rssi - a.rssi)
-  const top = sorted[0]
-  if (!top) return { kind: 'none' }
-  const crowded = sorted.length > 1 && top.rssi - sorted[1].rssi < 6
-  if (!top.product_id) return { kind: 'new', mac: top.mac, rssi: top.rssi, crowded }
-  if (top.product_id === productId) return { kind: 'self', mac: top.mac, rssi: top.rssi }
-  return { kind: 'other', mac: top.mac, rssi: top.rssi, productId: top.product_id, productName: top.product_name ?? top.product_id, hanger: top.hanger, crowded }
-}
-
-/** 이 신호가 들어오는 가장 가까운 등록 거리 단계 (태그 등록의 '등록 거리'와 같은 기준) */
+/** 이 신호가 들어오는 가장 가까운 거리 단계 */
 export function reachLabel(rssi: number): string {
   if (rssi >= -50) return '바짝'
   if (rssi >= -60) return '가까이'
@@ -313,8 +296,41 @@ export function reachLabel(rssi: number): string {
   return '멀리'
 }
 
-/** MAC 끝 네 자리 (태그 뒷면 스티커와 맞춰 보기 쉽게) */
-export const shortMac = (mac: string | null) => (mac ? `…${mac.slice(-4, -2)}:${mac.slice(-2)}` : '없음')
+/* ---------- 비콘 고르기: MAC 대신 '비콘 1 · 바짝' 같은 이름으로 ---------- */
+/** 이 화면에서 처음 잡힌 순서대로 번호를 붙인다. 신호가 흔들려도 번호는 그대로다. */
+export function numberBeacons(prev: Record<string, number>, rows: NearbyTag[]): Record<string, number> {
+  const fresh = [...rows].sort((a, b) => b.rssi - a.rssi).filter((r) => !(r.mac in prev))
+  if (fresh.length === 0) return prev
+  const next = { ...prev }
+  let n = Math.max(0, ...Object.values(prev))
+  for (const r of fresh) if (!(r.mac in next)) next[r.mac] = ++n
+  return next
+}
+
+export type BeaconChoice = { mac: string; n: number; rssi: number; kind: 'new' | 'self' | 'other'; productName: string | null; label: string }
+
+/** 드롭다운에 넣을 비콘 목록 (가까운 순) */
+export function beaconChoices(rows: NearbyTag[], productId: string, numbers: Record<string, number>): BeaconChoice[] {
+  return [...rows]
+    .sort((a, b) => b.rssi - a.rssi)
+    .map((r) => {
+      const kind = !r.product_id ? 'new' : r.product_id === productId ? 'self' : 'other'
+      const n = numbers[r.mac] ?? 0
+      const where = kind === 'self' ? ' · 이 옷에 붙어 있음' : kind === 'other' ? ` · ${r.product_name ?? r.product_id}에 붙어 있음` : ''
+      return { mac: r.mac, n, rssi: r.rssi, kind, productName: r.product_name, label: `비콘 ${n} · ${reachLabel(r.rssi)} (${r.rssi} dBm)${where}` }
+    })
+}
+
+/** 미리 골라 둘 비콘: 게이트 가까이(-60 dBm 이상)에 있는 새 비콘 중 가장 가까운 것. 멀리 놓인 비콘은 고르지 않는다. */
+export function defaultBeacon(choices: BeaconChoice[]): string | null {
+  return choices.find((c) => c.kind === 'new' && c.rssi >= -60)?.mac ?? null
+}
+
+/** 게이트 가까이에 비콘이 둘 이상 비슷하게 잡히면 어느 쪽인지 헷갈린다 */
+export function crowdedNear(choices: BeaconChoice[]): boolean {
+  const [a, b] = choices
+  return !!a && !!b && b.rssi >= -60 && a.rssi - b.rssi < 6
+}
 
 /* ---------- 옷 삭제 ---------- */
 export const deleteQuestion = (name: string) =>

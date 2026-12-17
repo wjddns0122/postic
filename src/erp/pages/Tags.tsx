@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { erp } from '../client'
 import { check } from '../api'
-import { dayLabel, formatMac, gatewayName, HANGER_IDS, isOnline, pickTag, reachLabel, roleAtLeast, seoulDay, seoulStamp, shiftDay, shortMac, type NearbyTag, type TagPick } from '../model'
-import { Badge, BTN_LINE, BTN_PRIMARY, BTN_QUIET, BTN_TEXT, Empty, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, TABLE, TableBox, Tabs, TD, TH, useAction, useLoad, useMe } from '../ui'
+import { BeaconPicker, useBeacons, type Beacons } from '../beacons'
+import { dayLabel, formatMac, gatewayName, HANGER_IDS, isOnline, reachLabel, roleAtLeast, seoulDay, seoulStamp, shiftDay } from '../model'
+import { Badge, BTN_PRIMARY, BTN_QUIET, BTN_TEXT, Empty, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, TABLE, TableBox, Tabs, TD, TH, useAction, useLoad, useMe } from '../ui'
 
 type TagRow = { key: string; product: string | null; mac: string | null; rssi: number | null; last_seen: string | null; simulated: boolean; online: boolean }
 
@@ -93,50 +94,31 @@ function Away({ threshold }: { threshold: number }) {
   )
 }
 
-/* ---------- 지금 잡히는 태그: 옷에 안 붙은 새 태그도 바로 보인다 ---------- */
-function Seen() {
-  const [rows, setRows] = useState<NearbyTag[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    let alive = true
-    const tick = async () => {
-      try {
-        const r = (check(await erp.rpc('erp_tag_nearby', { p_min_rssi: -100, p_seconds: 10 })) ?? []) as NearbyTag[]
-        if (alive) { setRows(r); setError(null) }
-      } catch (e) {
-        if (alive) setError((e as Error).message)
-      }
-    }
-    void tick()
-    const id = setInterval(tick, 2000)
-    return () => {
-      alive = false
-      clearInterval(id)
-    }
-  }, [])
-
+/* ---------- 지금 잡히는 비콘: 옷에 안 붙은 새 비콘도 바로 보인다 ---------- */
+function Seen({ beacons }: { beacons: Beacons }) {
+  const { rows, numbers, error } = beacons
   return (
-    <Panel title="지금 잡히는 태그" meta={rows ? `${rows.length}개 · 최근 10초` : '최근 10초'}>
-      <ErrorBox message={error} />
+    <Panel title="지금 잡히는 비콘" meta={rows ? `${rows.length}개 · 최근 10초` : '최근 10초'}>
+      {error && <ErrorBox message={error} />}
       {!rows && !error && <div className="px-6 pb-5"><Loading /></div>}
-      {rows && rows.length === 0 && <Empty>게이트에 잡히는 태그가 없어요. 태그를 켜고 게이트 가까이 가져와 주세요.</Empty>}
+      {rows && rows.length === 0 && <Empty>게이트에 잡히는 비콘이 없어요. 비콘을 켜고 게이트 가까이 가져와 주세요.</Empty>}
       {rows && rows.length > 0 && (
         <TableBox>
-          <table className={`${TABLE} min-w-[640px]`}>
+          <table className={`${TABLE} min-w-[560px]`}>
             <thead>
               <tr>
-                <th scope="col" className={TH}>MAC</th>
-                <th scope="col" className={`${TH} text-right`}>신호</th>
+                <th scope="col" className={TH}>비콘</th>
                 <th scope="col" className={TH}>거리</th>
+                <th scope="col" className={`${TH} text-right`}>신호</th>
                 <th scope="col" className={TH}>옷</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {[...rows].sort((a, b) => b.rssi - a.rssi).map((r) => (
                 <tr key={r.mac}>
-                  <td className={`${TD} ${MONO} text-[13px]`}>{formatMac(r.mac)}</td>
-                  <td className={`${TD} ${MONO} text-right text-[13px]`}>{r.rssi} dBm</td>
-                  <td className={`${TD} text-[13px]`}>{reachLabel(r.rssi)}</td>
+                  <td className={`${TD} font-semibold`} title={formatMac(r.mac)}>비콘 {numbers[r.mac] ?? ''}</td>
+                  <td className={TD}>{reachLabel(r.rssi)}</td>
+                  <td className={`${TD} ${MONO} text-right text-[13px] text-sub`}>{r.rssi} dBm</td>
                   <td className={TD}>{r.product_name ? `${r.product_name}${r.hanger ? ` · ${r.hanger}` : ''}` : <Badge tone="caution">아직 안 붙음</Badge>}</td>
                 </tr>
               ))}
@@ -148,21 +130,13 @@ function Seen() {
   )
 }
 
-/* ---------- 태그 등록: 행거를 고르고, 옷마다 태그를 게이트에 대서 붙인다 ---------- */
+/* ---------- 태그 등록: 행거를 고르고, 옷마다 비콘을 골라 붙인다 ---------- */
 type Hanger = (typeof HANGER_IDS)[number]
 type RegProduct = { id: string; name: string; hanger: string; mac: string | null }
-const RANGES = [
-  { value: '-50', label: '바짝 (-50 dBm)' },
-  { value: '-60', label: '가까이 (-60 dBm)' },
-  { value: '-70', label: '조금 멀리 (-70 dBm)' },
-]
 
-function Register({ gatewayAlive, canEdit }: { gatewayAlive: boolean; canEdit: boolean }) {
+function Register({ gatewayAlive, canEdit, beacons }: { gatewayAlive: boolean; canEdit: boolean; beacons: Beacons }) {
   const [hanger, setHanger] = useState<Hanger>('HG-01')
-  const [waiting, setWaiting] = useState<string | null>(null) // 태그를 기다리는 옷
-  const [range, setRange] = useState('-60')
-  const [pick, setPick] = useState<TagPick>({ kind: 'none' })
-  const [skipMac, setSkipMac] = useState<string | null>(null) // 방금 붙인 태그는 다음 옷에서 무시
+  const [waiting, setWaiting] = useState<string | null>(null) // 비콘을 고르는 중인 옷
   const [done, setDone] = useState<string | null>(null)
   const { data, error, setError, reload } = useLoad(
     async () => (check(await erp.from('products').select('id, name, hanger, mac').neq('status', 'archived').order('sort')) ?? []) as RegProduct[],
@@ -170,63 +144,34 @@ function Register({ gatewayAlive, canEdit }: { gatewayAlive: boolean; canEdit: b
   )
   const { busy, run } = useAction(reload, setError)
 
-  useEffect(() => {
-    if (!waiting) return
-    let alive = true
-    setPick({ kind: 'none' })
-    const tick = async () => {
-      try {
-        const rows = (check(await erp.rpc('erp_tag_nearby', { p_min_rssi: Number(range), p_seconds: 5 })) ?? []) as NearbyTag[]
-        if (alive) setPick(pickTag(rows.filter((r) => r.mac !== skipMac), waiting))
-      } catch (e) {
-        if (alive) setError((e as Error).message)
-      }
-    }
-    void tick()
-    const id = setInterval(tick, 1000)
-    return () => {
-      alive = false
-      clearInterval(id)
-    }
-  }, [waiting, range, skipMac, setError])
-
   const products = data ?? []
   const here = products.filter((p) => p.hanger === hanger)
   const others = products.filter((p) => p.hanger !== hanger)
   const count = (h: string) => products.filter((p) => p.hanger === h).length
   const tagged = here.filter((p) => p.mac).length
 
-  const attach = async (p: RegProduct, mac: string, move: boolean) => {
+  const attach = async (p: RegProduct, mac: string, move: boolean, n: number) => {
     const ok = await run(`tag:${p.id}`, async () => check(await erp.rpc('erp_assign_tag', { p_product: p.id, p_mac: mac, p_hanger: hanger, p_move: move })))
     if (!ok) return
-    setDone(`${p.name}에 태그 ${shortMac(mac)}를 붙였어요.`)
-    setSkipMac(mac)
+    setDone(`${p.name}에 비콘 ${n}을(를) 붙였어요.`)
     const next = here.find((x) => x.id !== p.id && !x.mac)
-    setWaiting(next ? next.id : null) // 다음 태그 없는 옷으로 이어서
+    setWaiting(next ? next.id : null) // 다음 비콘 없는 옷으로 이어서
   }
 
   return (
-    <Panel title="태그 등록" meta={`${hanger} · 태그 있음 ${tagged}/${here.length}벌`}>
+    <Panel title="태그 등록" meta={`${hanger} · 비콘 있음 ${tagged}/${here.length}벌`}>
       <div className="flex flex-col gap-4 px-6 pb-5">
         <Tabs label="행거" value={hanger} options={HANGER_IDS.map((h) => ({ value: h, label: `${h} (${count(h)})` }))} onChange={(h) => { setHanger(h); setWaiting(null); setDone(null) }} />
-        {!gatewayAlive && <p role="status" className="m-0 text-[13px] text-critical-text">게이트 신호가 끊겨 있어요. 게이트가 켜져 있어야 태그를 잡을 수 있어요.</p>}
+        {!gatewayAlive && <p role="status" className="m-0 text-[13px] text-critical-text">게이트 신호가 끊겨 있어요. 게이트가 켜져 있어야 비콘을 잡을 수 있어요.</p>}
         {!canEdit && <p className="m-0 text-[13px] text-sub">태그 등록은 매니저 이상만 할 수 있어요.</p>}
-        {canEdit && (
-          <div className="flex flex-wrap items-end gap-4 text-[13px] text-sub">
-            <label className="flex flex-col gap-1">
-              등록 거리
-              <select value={range} onChange={(e) => setRange(e.target.value)} className={`${INPUT} text-sm`}>
-                {RANGES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1">
-              이 행거로 옷 가져오기
-              <select value="" disabled={busy !== null || others.length === 0} onChange={(e) => { const id = e.target.value; if (id) void run(`move:${id}`, async () => check(await erp.rpc('erp_save_product', { p: { id, hanger } }))) }} className={`${INPUT} w-72 text-sm`}>
-                <option value="">{others.length ? '옷 고르기…' : '다른 행거에 옷이 없어요'}</option>
-                {others.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.hanger}</option>)}
-              </select>
-            </label>
-          </div>
+        {canEdit && others.length > 0 && (
+          <label className="flex flex-col gap-1 text-[13px] text-sub">
+            이 행거로 옷 가져오기
+            <select value="" disabled={busy !== null} onChange={(e) => { const id = e.target.value; if (id) void run(`move:${id}`, async () => check(await erp.rpc('erp_save_product', { p: { id, hanger } }))) }} className={`${INPUT} w-72 text-sm`}>
+              <option value="">옷 고르기…</option>
+              {others.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.hanger}</option>)}
+            </select>
+          </label>
         )}
         <ErrorBox message={error} />
         {done && <p role="status" className="m-0 text-sm text-ok-text">{done}</p>}
@@ -234,26 +179,26 @@ function Register({ gatewayAlive, canEdit }: { gatewayAlive: boolean; canEdit: b
       {!data && !error && <div className="px-6 pb-5"><Loading /></div>}
       {data && products.length === 0 && (
         <Empty>
-          아직 등록된 옷이 없어요. <Link to="../products" relative="path" className="font-semibold text-ink underline">상품</Link>에서 옷을 먼저 등록하면 여기서 태그를 붙일 수 있어요.
+          아직 등록된 옷이 없어요. <Link to="../products" relative="path" className="font-semibold text-ink underline">상품</Link>에서 옷을 먼저 등록하면 여기서 비콘을 붙일 수 있어요.
         </Empty>
       )}
       {data && products.length > 0 && here.length === 0 && <Empty>{hanger}에 걸린 옷이 없어요. 위에서 옷을 가져오세요.</Empty>}
       {data && here.length > 0 && (
         <TableBox>
-          <table className={`${TABLE} min-w-[640px]`}>
+          <table className={`${TABLE} min-w-[560px]`}>
             <thead>
               <tr>
                 <th scope="col" className={TH}>옷</th>
                 <th scope="col" className={TH}>상품코드</th>
-                <th scope="col" className={TH}>태그</th>
+                <th scope="col" className={TH}>비콘</th>
                 <th scope="col" className={`${TH} text-right`}>등록</th>
               </tr>
             </thead>
             <tbody>
               {here.map((p) => (
-                <RegRow key={p.id} p={p} canEdit={canEdit} active={waiting === p.id} pick={waiting === p.id ? pick : { kind: 'none' }} busy={busy !== null}
-                  onStart={() => { setWaiting(p.id); setDone(null); setSkipMac(null) }} onCancel={() => setWaiting(null)}
-                  onAttach={(mac, move) => attach(p, mac, move)}
+                <RegRow key={p.id} p={p} canEdit={canEdit} active={waiting === p.id} beacons={beacons} busy={busy !== null}
+                  onStart={() => { setWaiting(p.id); setDone(null) }} onCancel={() => setWaiting(null)}
+                  onAttach={(mac, move, n) => attach(p, mac, move, n)}
                   onRemove={() => void run(`untag:${p.id}`, async () => check(await erp.rpc('erp_link_tag', { p_product: p.id, p_mac: null as unknown as string })))} />
               ))}
             </tbody>
@@ -264,20 +209,20 @@ function Register({ gatewayAlive, canEdit }: { gatewayAlive: boolean; canEdit: b
   )
 }
 
-function RegRow({ p, canEdit, active, pick, busy, onStart, onCancel, onAttach, onRemove }: {
-  p: RegProduct; canEdit: boolean; active: boolean; pick: TagPick; busy: boolean
-  onStart: () => void; onCancel: () => void; onAttach: (mac: string, move: boolean) => void; onRemove: () => void
+function RegRow({ p, canEdit, active, beacons, busy, onStart, onCancel, onAttach, onRemove }: {
+  p: RegProduct; canEdit: boolean; active: boolean; beacons: Beacons; busy: boolean
+  onStart: () => void; onCancel: () => void; onAttach: (mac: string, move: boolean, n: number) => void; onRemove: () => void
 }) {
   return (
     <>
       <tr>
         <td className={TD}>{p.name}</td>
         <td className={`${TD} ${MONO} text-[13px]`}>{p.id}</td>
-        <td className={`${TD} ${MONO} text-[13px]`}>{p.mac ? <span title={formatMac(p.mac)}>{shortMac(p.mac)}</span> : <span className="text-sub">없음</span>}</td>
+        <td className={TD}>{p.mac ? <span title={formatMac(p.mac)}>붙어 있음</span> : <span className="text-sub">없음</span>}</td>
         <td className={`${TD} text-right`}>
           {canEdit && !active && (
             <div className="flex justify-end gap-2">
-              <button type="button" disabled={busy} onClick={onStart} className={p.mac ? BTN_QUIET : BTN_PRIMARY}>{p.mac ? '태그 바꾸기' : '태그 등록'}</button>
+              <button type="button" disabled={busy} onClick={onStart} className={p.mac ? BTN_QUIET : BTN_PRIMARY}>{p.mac ? '비콘 바꾸기' : '비콘 붙이기'}</button>
               {p.mac && <button type="button" disabled={busy} onClick={onRemove} className={BTN_TEXT}>떼기</button>}
             </div>
           )}
@@ -287,26 +232,8 @@ function RegRow({ p, canEdit, active, pick, busy, onStart, onCancel, onAttach, o
       {active && (
         <tr>
           <td colSpan={4} className={`${TD} bg-soft`}>
-            <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 py-2">
-              {pick.kind === 'none' && <span className="text-sm">태그를 게이트에 바짝 대 주세요. 잡히면 여기 바로 나와요…</span>}
-              {pick.kind === 'new' && (
-                <>
-                  <span className="text-sm">
-                    새 태그 <b className={MONO}>{shortMac(pick.mac)}</b> · {pick.rssi} dBm
-                    {pick.crowded && <span className="ml-2 text-critical-text">⚠ 가까이 있는 태그가 여러 개예요. 붙일 태그 하나만 대 주세요.</span>}
-                  </span>
-                  <button type="button" disabled={busy || pick.crowded} onClick={() => onAttach(pick.mac, false)} className={BTN_PRIMARY}>이 태그 붙이기</button>
-                </>
-              )}
-              {pick.kind === 'self' && <span className="text-sm">이 옷에 이미 붙어 있는 태그예요 ({shortMac(pick.mac)}).</span>}
-              {pick.kind === 'other' && (
-                <>
-                  <span className="text-sm">
-                    이 태그 <b className={MONO}>{shortMac(pick.mac)}</b>는 <b>{pick.productName}</b>{pick.hanger ? ` (${pick.hanger})` : ''}에 붙어 있어요.
-                  </span>
-                  <button type="button" disabled={busy || pick.crowded} onClick={() => onAttach(pick.mac, true)} className={BTN_LINE}>이 옷으로 옮기기</button>
-                </>
-              )}
+            <div className="py-2">
+              <BeaconPicker productId={p.id} beacons={beacons} busy={busy} onAttach={onAttach} />
             </div>
           </td>
         </tr>
@@ -317,7 +244,9 @@ function RegRow({ p, canEdit, active, pick, busy, onStart, onCancel, onAttach, o
 
 export default function Tags() {
   const me = useMe()
+  const manager = roleAtLeast(me.role, 'manager')
   const { data, error } = useLoad(loadLive, [], 5_000)
+  const beacons = useBeacons(manager)
   const online = data?.rows.filter((r) => r.online && !r.simulated).length ?? 0
   const tagged = data?.rows.filter((r) => r.mac).length ?? 0
 
@@ -343,20 +272,18 @@ export default function Tags() {
             ))}
           </section>
 
-          {roleAtLeast(me.role, 'manager') && <Seen />}
+          {manager && <Seen beacons={beacons} />}
 
-          <Register gatewayAlive={data.gateway.alive} canEdit={roleAtLeast(me.role, 'manager')} />
+          <Register gatewayAlive={data.gateway.alive} canEdit={manager} beacons={beacons} />
 
-          <Panel title="옷에 붙은 태그" meta={`${data.rows.length}개`}>
-            {data.rows.length === 0 && <Empty>옷에 붙은 태그가 아직 없어요. 새 태그는 위 &lsquo;태그 등록&rsquo;에서 옷에 붙여요.</Empty>}
+          <Panel title="옷에 붙은 비콘" meta={`${data.rows.length}개`}>
+            {data.rows.length === 0 && <Empty>옷에 붙은 비콘이 아직 없어요. 새 비콘은 위 &lsquo;태그 등록&rsquo;에서 옷에 붙여요.</Empty>}
             {data.rows.length > 0 && (
               <TableBox>
-                <table className={`${TABLE} min-w-[680px]`}>
+                <table className={`${TABLE} min-w-[560px]`}>
                   <thead>
                     <tr>
                       <th scope="col" className={TH}>옷</th>
-                      <th scope="col" className={TH}>태그</th>
-                      <th scope="col" className={TH}>MAC</th>
                       <th scope="col" className={`${TH} text-right`}>신호</th>
                       <th scope="col" className={TH}>마지막 감지</th>
                       <th scope="col" className={TH}>상태</th>
@@ -365,11 +292,7 @@ export default function Tags() {
                   <tbody>
                     {data.rows.map((r) => (
                       <tr key={r.key} className={r.online ? '' : 'opacity-60'}>
-                        <td className={TD}>{r.product ?? <span className="text-sub">연결 안 됨</span>}</td>
-                        <td className={TD}>
-                          <span className={`${MONO} border px-2 py-0.5 text-xs font-semibold ${r.online ? 'border-ink' : 'border-dashed border-faint text-faint'}`}>{r.key}</span>
-                        </td>
-                        <td className={`${TD} ${MONO} text-[13px]`}>{formatMac(r.mac)}</td>
+                        <td className={TD} title={r.mac ? formatMac(r.mac) : undefined}>{r.product ?? <span className="text-sub">연결 안 됨</span>}</td>
                         <td className={`${TD} ${MONO} text-right text-[13px]`}>{r.rssi == null ? '—' : `${r.rssi} dBm`}</td>
                         <td className={`${TD} ${MONO} text-[13px] text-sub`}>{r.last_seen ? seoulStamp(r.last_seen) : '수신 기록 없음'}</td>
                         <td className={TD}>

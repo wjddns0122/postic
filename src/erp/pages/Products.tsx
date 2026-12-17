@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { erp } from '../client'
 import { check, loadGoogleSheet } from '../api'
+import { BeaconPicker, useBeacons } from '../beacons'
 import { deleteNotice, deleteQuestion, formatMac, formatWon, roleAtLeast, sheetLinked, type GoogleSheetStatus } from '../model'
 import { Badge, BTN_LINE, BTN_PRIMARY, BTN_QUIET, BTN_TEXT, Empty, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, TABLE, TableBox, Tabs, TD, TH, useAction, useLoad, useMe, type Tone } from '../ui'
 
@@ -101,7 +102,8 @@ const LEDGER_FIELDS: [keyof Product, string][] = [
 function Detail({ p, skus, canEdit, canEditTag, busy, run, onDeleted }: { p: Product; skus: Sku[]; canEdit: boolean; canEditTag: boolean; busy: string | null; run: (key: string, fn: () => Promise<unknown>) => Promise<boolean>; onDeleted: (notice: string) => void }) {
   const [form, setForm] = useState(p)
   const [size, setSize] = useState('')
-  const [mac, setMac] = useState('')
+  const beacons = useBeacons(canEditTag)
+  const [tagNote, setTagNote] = useState<string | null>(null)
   useEffect(() => setForm(p), [p])
   const set = (k: keyof Product) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
 
@@ -237,38 +239,29 @@ function Detail({ p, skus, canEdit, canEditTag, busy, run, onDeleted }: { p: Pro
       </div>
 
       <div className="flex flex-col gap-3 p-5">
-        <h2 className="m-0 text-[17px] font-extrabold">태그</h2>
+        <h2 className="m-0 text-[17px] font-extrabold">비콘</h2>
         {p.mac ? (
           <div className="flex flex-wrap items-center gap-3">
-            <span className={`${MONO} border border-ink px-2 py-0.5 text-[13px] font-semibold`}>
-              {p.major}-{p.minor}
-            </span>
-            <span className={`${MONO} text-[13px]`}>{formatMac(p.mac)}</span>
+            <span className="text-sm" title={formatMac(p.mac)}>비콘이 붙어 있어요.</span>
             {canEditTag && (
-              <button type="button" onClick={() => run(`tag:${p.id}`, async () => check(await erp.rpc('erp_link_tag', { p_product: p.id, p_mac: null as unknown as string })))} className={BTN_TEXT}>
-                연결 해제
+              <button type="button" onClick={() => { setTagNote(null); void run(`tag:${p.id}`, async () => check(await erp.rpc('erp_link_tag', { p_product: p.id, p_mac: null as unknown as string }))) }} className={BTN_TEXT}>
+                떼기
               </button>
             )}
           </div>
         ) : (
-          <p className="m-0 text-sm text-sub">연결된 비콘이 없어요.</p>
+          <p className="m-0 text-sm text-sub">붙은 비콘이 없어요.</p>
         )}
+        {tagNote && <p role="status" className="m-0 text-sm text-ok-text">{tagNote}</p>}
         {canEditTag && (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault()
-              if (mac.trim() && (await run(`tag:${p.id}`, async () => check(await erp.rpc('erp_link_tag', { p_product: p.id, p_mac: mac.trim() }))))) setMac('')
+          <BeaconPicker
+            productId={p.id}
+            beacons={beacons}
+            busy={busy === `tag:${p.id}`}
+            onAttach={async (mac, move, n) => {
+              if (await run(`tag:${p.id}`, async () => check(await erp.rpc('erp_assign_tag', { p_product: p.id, p_mac: mac, p_move: move })))) setTagNote(`비콘 ${n}을(를) 붙였어요.`)
             }}
-            className="flex flex-wrap items-center gap-2"
-          >
-            <label htmlFor="new-mac" className="text-xs text-sub">
-              비콘 MAC
-            </label>
-            <input id="new-mac" value={mac} onChange={(e) => setMac(e.target.value)} placeholder="78:9F:38:0F:F5:AF" className={`${INPUT} w-48 ${MONO} text-sm`} />
-            <button type="submit" className={BTN_QUIET} disabled={busy === `tag:${p.id}`}>
-              {p.mac ? '바꾸기' : '연결'}
-            </button>
-          </form>
+          />
         )}
       </div>
 
@@ -414,7 +407,7 @@ export default function Products() {
                   <thead>
                     <tr>
                       <th scope="col" className={TH}>상품</th>
-                      <th scope="col" className={TH}>태그</th>
+                      <th scope="col" className={TH}>비콘</th>
                       <th scope="col" className={TH}>사이즈별 재고</th>
                       <th scope="col" className={`${TH} text-right`}>판매가</th>
                     </tr>
@@ -435,7 +428,7 @@ export default function Products() {
                               </span>
                             </button>
                           </td>
-                          <td className={`${TD} ${MONO} text-xs`}>{p.mac ? `${p.major}-${p.minor}` : <span className="text-sub">없음</span>}</td>
+                          <td className={`${TD} text-xs`}>{p.mac ? '있음' : <span className="text-sub">없음</span>}</td>
                           <td className={TD}>
                             <div className={`flex flex-wrap gap-1 ${MONO} text-[13px]`}>
                               {skus.map((s) => (
