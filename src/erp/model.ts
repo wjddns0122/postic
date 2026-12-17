@@ -254,7 +254,7 @@ export function googleSheetView(s: GoogleSheetStatus, role: Role, now: Date): Go
   } else {
     lines.push(`마지막 갱신 ${sinceText(s.last_synced_at, now)}`)
   }
-  if (tone === 'warn' && s.last_error) lines.push(`마지막 오류: ${GOOGLE_ERRORS[s.last_error] ?? s.last_error}`)
+  if (tone === 'warn' && s.last_error) lines.push(`마지막 오류: ${googleErrorText(s.last_error)}`)
   return { tone, title: '구글시트 · 연결됨', lines, action: null, canDisconnect: owner, ownerOnlyNote: !owner }
 }
 
@@ -344,3 +344,10 @@ export const photoUrl = (path: string | null | undefined, base: string = import.
 
 /** 옷 사진 편집·저장: 매니저 이상은 늘, 직원은 owner가 '사진 편집'을 켜 준 경우 */
 export const canEditPhoto = (me: { role: Role; can_photo?: boolean }) => roleAtLeast(me.role, 'manager') || !!me.can_photo
+
+/** 구글시트 동기화 오류 문구. 'rows_moved:F7'처럼 칸 위치가 붙으면 그 칸을 알려 준다 */
+export function googleErrorText(code: string) {
+  const [key, at] = code.split(':')
+  if (key === 'rows_moved' && at) return `시트 ${at.replace('grew:', '')} 칸이 읽는 사이에 달라져서 반영을 미뤘어요`
+  return GOOGLE_ERRORS[code] ?? code
+}

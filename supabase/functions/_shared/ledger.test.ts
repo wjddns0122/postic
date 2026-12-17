@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   LEDGER_HEADER,
+  rowsDiff,
   ownerCells,
   type DbRow,
   type LedgerFields,
@@ -341,5 +342,19 @@ describe('hanger column (U)', () => {
     const b = toCells(fields()); b[20] = '2'
     const p = plan([[...a, ''], [...b, '']], {}, [])
     expect(p.creates.map((c) => c.fields.hanger)).toEqual(['HG-01', 'HG-02'])
+  })
+})
+
+describe('rowsDiff (which cell made the sync think rows moved)', () => {
+  const expected = { name: ['자켓', '코트', ''], code: ['AB-0001/M', '', ''] }
+  it('is null when names and codes read again are the same', () => {
+    expect(rowsDiff(expected, [['자켓'], ['코트']], [['AB-0001/M']])).toBeNull()
+  })
+  it('names the first differing cell by sheet position (data starts at row 3)', () => {
+    expect(rowsDiff(expected, [['자켓'], ['코트 ']], [['AB-0001/M'], ['XX']])).toBe('V4')
+    expect(rowsDiff(expected, [['자켓'], ['니트']], [['AB-0001/M']])).toBe('F4')
+  })
+  it('reports rows that appeared below the ones read first', () => {
+    expect(rowsDiff(expected, [['자켓'], ['코트'], [''], ['새 옷']], [['AB-0001/M']])).toBe('grew:F6')
   })
 })
