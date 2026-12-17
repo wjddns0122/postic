@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HANGER_IDS, pickTag, shortMac, type NearbyTag } from './model'
+import { HANGER_IDS, pickTag, reachLabel, shortMac, type NearbyTag } from './model'
 
 const t = (mac: string, rssi: number, product: { id: string; name: string; hanger: string } | null = null): NearbyTag => ({
   mac, rssi, seen_at: '2026-12-17T09:00:00Z', product_id: product?.id ?? null, product_name: product?.name ?? null, hanger: product?.hanger ?? null,
@@ -44,5 +44,17 @@ describe('deleteNotice', () => {
   it('asks before deleting', async () => {
     const { deleteQuestion } = await import('./model')
     expect(deleteQuestion('트러커 자켓')).toContain('정말 삭제할까요?')
+  })
+})
+
+describe('reachLabel', () => {
+  it('names the closest registration range the signal fits', () => {
+    expect(reachLabel(-13)).toBe('바짝')
+    expect(reachLabel(-50)).toBe('바짝')
+    expect(reachLabel(-55)).toBe('가까이')
+    expect(reachLabel(-60)).toBe('가까이')
+    expect(reachLabel(-63)).toBe('조금 멀리')
+    expect(reachLabel(-70)).toBe('조금 멀리')
+    expect(reachLabel(-80)).toBe('멀리')
   })
 })
