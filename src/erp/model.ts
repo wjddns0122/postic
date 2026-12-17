@@ -341,3 +341,6 @@ export const deleteNotice = (mode: 'deleted' | 'archived', name: string) =>
 /* ---------- 옷 사진 (ERP 사진 편집이 Supabase 저장소 garments 버킷에 올린 파일) ---------- */
 export const photoUrl = (path: string | null | undefined, base: string = import.meta.env.VITE_SUPABASE_URL ?? '') =>
   path ? `${base}/storage/v1/object/public/garments/${path.split('/').map(encodeURIComponent).join('/')}` : null
+
+/** 옷 사진 편집·저장: 매니저 이상은 늘, 직원은 owner가 '사진 편집'을 켜 준 경우 */
+export const canEditPhoto = (me: { role: Role; can_photo?: boolean }) => roleAtLeast(me.role, 'manager') || !!me.can_photo

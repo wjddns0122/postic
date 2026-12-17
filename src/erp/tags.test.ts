@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { beaconChoices, crowdedNear, defaultBeacon, HANGER_IDS, numberBeacons, photoUrl, reachLabel, type NearbyTag } from './model'
+import { beaconChoices, canEditPhoto, crowdedNear, defaultBeacon, HANGER_IDS, numberBeacons, photoUrl, reachLabel, type NearbyTag } from './model'
 
 const t = (mac: string, rssi: number, product: { id: string; name: string; hanger: string } | null = null): NearbyTag => ({
   mac, rssi, seen_at: '2026-12-17T09:00:00Z', product_id: product?.id ?? null, product_name: product?.name ?? null, hanger: product?.hanger ?? null,
@@ -101,5 +101,14 @@ describe('photo modules shared with the customer page', () => {
     for (const f of ['garment.js', 'hang3d.js']) {
       expect(readFileSync(`public/egon/${f}`, 'utf8'), f).toBe(readFileSync(`src/photo/${f}`, 'utf8'))
     }
+  })
+})
+
+describe('canEditPhoto', () => {
+  it('lets managers and up edit photos, and staff only when the owner turned it on', () => {
+    expect(canEditPhoto({ role: 'manager' })).toBe(true)
+    expect(canEditPhoto({ role: 'owner' })).toBe(true)
+    expect(canEditPhoto({ role: 'staff' })).toBe(false)
+    expect(canEditPhoto({ role: 'staff', can_photo: true })).toBe(true)
   })
 })
