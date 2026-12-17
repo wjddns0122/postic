@@ -304,6 +304,8 @@ export type Database = {
           hanger: string
           id: string
           image_url: string | null
+          garment_type: string
+          photo: Json | null
           mac: string | null
           major: number | null
           material: string | null
@@ -328,6 +330,8 @@ export type Database = {
           hanger: string
           id: string
           image_url?: string | null
+          garment_type?: string
+          photo?: Json | null
           mac?: string | null
           major?: number | null
           material?: string | null
@@ -351,6 +355,8 @@ export type Database = {
           hanger?: string
           id?: string
           image_url?: string | null
+          garment_type?: string
+          photo?: Json | null
           mac?: string | null
           major?: number | null
           material?: string | null
@@ -671,6 +677,10 @@ export type Database = {
       erp_delete_product: {
         Args: { p_product: string }
         Returns: Json
+      }
+      erp_set_photo: {
+        Args: { p_product: string; p_type: string; p_photo?: Json | null }
+        Returns: Database['public']['Tables']['products']['Row']
       }
       erp_link_tag: {
         Args: {

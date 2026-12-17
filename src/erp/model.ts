@@ -337,3 +337,7 @@ export const deleteQuestion = (name: string) =>
   `'${name}'을(를) 정말 삭제할까요?\n\n주문 기록이 없으면 ERP와 구글시트에서 완전히 지워져요(되돌릴 수 없어요).\n주문 기록이 있으면 판매 기록을 지키려고 보관(숨김)으로 바뀌어요.`
 export const deleteNotice = (mode: 'deleted' | 'archived', name: string) =>
   mode === 'deleted' ? `${name}을(를) ERP와 시트에서 지웠어요.` : `${name}은(는) 주문 기록이 있어서 보관(숨김)으로 바꿨어요. 시트에서도 빠져요.`
+
+/* ---------- 옷 사진 (ERP 사진 편집이 Supabase 저장소 garments 버킷에 올린 파일) ---------- */
+export const photoUrl = (path: string | null | undefined, base: string = import.meta.env.VITE_SUPABASE_URL ?? '') =>
+  path ? `${base}/storage/v1/object/public/garments/${path.split('/').map(encodeURIComponent).join('/')}` : null

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>옷 사진 편집 · EGON HAUS</title>
+<meta name="robots" content="noindex">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:#111;font:14px/1.45 -apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;border-bottom:1px solid #111}
+header b{font-size:18px;letter-spacing:.02em}
+header a{color:#111;font-weight:600}
+main{display:grid;grid-template-columns:300px 1fr 380px;min-height:calc(100vh - 56px)}
+aside{border-right:1px solid #111;padding:18px;display:flex;flex-direction:column;gap:18px;overflow:auto}
+h2{margin:0 0 8px;font-size:13px;font-weight:700;color:#555;letter-spacing:.04em}
+#drop{border:1.5px dashed #999;padding:18px 12px;text-align:center;color:#555;font-size:13px;cursor:pointer}
+#drop.over{border-color:#111;background:#f3f3f1;color:#111}
+.seg{display:flex;border:1px solid #111}
+.seg button{flex:1;height:40px;border:0;background:#fff;font:inherit;cursor:pointer}
+.seg button[aria-pressed=true]{background:#111;color:#fff;font-weight:600}
+input[type=text],input[type=number],select{width:100%;height:40px;border:1px solid #111;padding:0 10px;font:inherit;background:#fff}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#555}
+.btn{height:44px;border:1px solid #111;background:#fff;font:inherit;font-weight:600;cursor:pointer;padding:0 14px}
+.btn.primary{background:#111;color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;align-items:center}
+.hint{font-size:12px;color:#666;margin:6px 0 0}
+#status{font-size:13px;min-height:20px}
+#stage2d{position:relative;background:#f6f5f3;overflow:auto;height:calc(100vh - 56px)}
+#wrap{min-width:100%;min-height:100%;display:flex;align-items:center;justify-content:center;padding:52px 18px 18px;box-sizing:border-box}
+#ed{background:repeating-conic-gradient(#e9e9e9 0 25%,#fff 0 50%) 0 0/16px 16px;touch-action:none;flex:none}
+#tools{position:sticky;top:0;left:0;z-index:2;display:flex;gap:6px;align-items:center;padding:8px 10px;background:rgba(246,245,243,.92);border-bottom:1px solid #ddd;font-size:13px}
+#tools button{height:32px;min-width:32px;border:1px solid #111;background:#fff;font:inherit;cursor:pointer}
+#tools label{display:flex;gap:6px;align-items:center;margin-left:10px}
+#empty{position:absolute;color:#888;text-align:center}
+#prev{border-left:1px solid #111;position:relative;background:#f3f1ee}
+#prev canvas{display:block;width:100%;height:100%}
+#prev .cap{position:absolute;left:14px;top:12px;font-size:12px;color:#777}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+li{display:flex;align-items:center;gap:8px;border:1px solid #ddd;padding:6px}
+li img{width:34px;height:44px;object-fit:contain;background:#f3f3f1}
+li span{flex:1;font-size:13px}
+li button{border:0;background:none;cursor:pointer;font:inherit;text-decoration:underline}
+</style>
+</head>
+<body>
+<header><b>EGON HAUS · 옷 사진 편집 <small id="pname" style="font-weight:400;color:#666;margin-left:8px">불러오는 중…</small></b><a href="/erp/products">← ERP 상품으로</a></header>
+<main>
+  <aside>
+    <p id="need-login" hidden style="margin:0;padding:12px;border:1px solid #111">ERP에 먼저 로그인해 주세요. <a href="/erp" style="color:#111;font-weight:600">ERP 열기</a></p>
+    <section>
+      <h2>1. 사진 넣기</h2>
+      <div id="drop" tabindex="0">인터넷 사진을 복사(⌘C)해서 <b>⌘V</b>로 붙여넣기<br>또는 끌어다 놓기 · 눌러서 파일 고르기</div>
+      <input id="file" type="file" accept="image/*" hidden>
+      <button class="btn" id="fromProduct" hidden style="margin-top:10px;width:100%">지금 상품 사진으로</button>
+      <p id="status" role="status"></p>
+    </section>
+    <section>
+      <h2>2. 종류</h2>
+      <div class="seg" id="type"><button data-v="top" aria-pressed="true">상의·원피스</button><button data-v="bottom" aria-pressed="false">하의</button></div>
+      <p class="hint">상의는 쇠 옷걸이가 옷 안에 들어가고, 하의는 집게로 허리를 물어요.</p>
+    </section>
+    <section>
+      <h2>3. 손보기</h2>
+      <div class="seg" id="mode" style="flex-wrap:wrap"><button data-v="move" aria-pressed="true">위치</button><button data-v="erase" aria-pressed="false">지우개</button><button data-v="restore" aria-pressed="false">되살리기</button><button data-v="fill" aria-pressed="false">덩어리</button></div>
+      <p class="hint" id="modehint">빨간 점선 위는 지워져요. 빨간 점 = 옷걸이 목, 파란 점 = 목 구멍 폭·깊이 (옷걸이는 이 구멍으로만 보여요).</p>
+      <label class="f" style="margin-top:8px">붓 크기 (지우개·되살리기) <input id="brush" type="range" min="3" max="60" value="18"></label>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="undo" disabled title="⌘Z / Ctrl+Z">되돌리기</button>
+        <button class="btn" id="redo" disabled title="⇧⌘Z / Ctrl+Y">다시하기</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="auto" disabled>자동으로 다시 맞추기</button>
+      </div>
+      <label class="row" style="margin-top:10px;font-size:13px"><input id="eh" type="checkbox" checked> 사진 속 옷걸이 색 자동으로 지우기</label>
+    </section>
+    <button class="btn primary" id="save" disabled>저장 (손님 행거에 걸기)</button>
+    <p class="hint" style="margin-top:auto">누끼는 이 브라우저 안에서 따요(사진이 밖으로 나가지 않아요). 처음 한 번은 모델(약 80MB)을 받느라 30초쯤 걸려요.<br>누끼: <a href="https://github.com/imgly/background-removal-js" style="color:#666">@imgly/background-removal</a> (AGPL-3.0) · 이 서비스의 <a href="https://github.com/wjddns0122/postic" style="color:#666">소스 코드</a></p>
+  </aside>
+  <section id="stage2d">
+    <div id="tools"><button id="zout" title="축소">－</button><span id="zv" style="min-width:48px;text-align:center">맞춤</span><button id="zin" title="확대">＋</button><button id="zfit" style="padding:0 10px">화면에 맞추기</button><label><input id="showorig" type="checkbox" checked> 원본 겹쳐 보기</label></div>
+    <div id="wrap"><canvas id="ed" width="10" height="10"></canvas><div id="empty" style="position:absolute;color:#888">사진을 넣으면 여기서 다듬어요</div></div>
+  </section>
+  <section id="prev"><div class="cap">미리보기 · 끌어서 돌려 보기 · 두 번 눌러 목 부분 확대</div></section>
+</main>
+<script type="module" src="/src/photo/main.js"></script>
+</body>
+</html>

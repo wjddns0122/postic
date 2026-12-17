@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { erp } from '../client'
 import { check, loadGoogleSheet } from '../api'
 import { BeaconPicker, useBeacons } from '../beacons'
-import { deleteNotice, deleteQuestion, formatMac, formatWon, roleAtLeast, sheetLinked, type GoogleSheetStatus } from '../model'
+import { deleteNotice, deleteQuestion, formatMac, formatWon, photoUrl, roleAtLeast, sheetLinked, type GoogleSheetStatus } from '../model'
 import { Badge, BTN_LINE, BTN_PRIMARY, BTN_QUIET, BTN_TEXT, Empty, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, TABLE, TableBox, Tabs, TD, TH, useAction, useLoad, useMe, type Tone } from '../ui'
 
 type Status = 'active' | 'hidden' | 'archived'
@@ -16,6 +16,8 @@ type Product = {
   category: string | null
   status: Status
   image_url: string | null
+  garment_type: string
+  photo: { front?: string } | null
   hanger: string
   mac: string | null
   major: number | null
@@ -43,7 +45,7 @@ const LEDGER_COLS = 'ledger_no, purchased_on, location, measurements, condition_
 
 async function loadAll() {
   const [p, s, c, sheet] = await Promise.all([
-    erp.from('products').select(`id, name, brand, price, color, material, category, status, image_url, hanger, mac, major, minor, ${LEDGER_COLS}`).order('sort'),
+    erp.from('products').select(`id, name, brand, price, color, material, category, status, image_url, garment_type, photo, hanger, mac, major, minor, ${LEDGER_COLS}`).order('sort'),
     erp.from('erp_stock_view').select('sku_id, product_id, size, on_hand, reorder_point, active, sort, low').order('sort'),
     erp.from('sku_costs').select('sku_id, cost'), // manager 이상만 행이 온다
     loadGoogleSheet().catch((): GoogleSheetStatus | null => null), // 직원(staff)은 볼 수 없다
@@ -99,6 +101,9 @@ const LEDGER_FIELDS: [keyof Product, string][] = [
   ['sales_channel', '판매채널'],
 ]
 
+/** 목록·상세 썸네일: ERP에서 편집한 누끼 사진이 있으면 그것, 없으면 상품 사진 */
+const thumbOf = (p: Product) => photoUrl(p.photo?.front) ?? p.image_url
+
 function Detail({ p, skus, canEdit, canEditTag, busy, run, onDeleted }: { p: Product; skus: Sku[]; canEdit: boolean; canEditTag: boolean; busy: string | null; run: (key: string, fn: () => Promise<unknown>) => Promise<boolean>; onDeleted: (notice: string) => void }) {
   const [form, setForm] = useState(p)
   const [size, setSize] = useState('')
@@ -121,7 +126,7 @@ function Detail({ p, skus, canEdit, canEditTag, busy, run, onDeleted }: { p: Pro
   return (
     <aside aria-label="선택한 상품" className="flex min-w-0 flex-[2_1_380px] flex-col border border-ink bg-surface">
       <div className="flex gap-4 border-b border-ink p-5">
-        {p.image_url ? <img src={p.image_url} alt="" className="h-32 w-24 shrink-0 bg-soft object-cover" /> : <div className="h-32 w-24 shrink-0 bg-soft" />}
+        {thumbOf(p) ? <img src={thumbOf(p)!} alt="" className="h-32 w-24 shrink-0 bg-soft object-contain" /> : <div className="h-32 w-24 shrink-0 bg-soft" />}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs text-sub">{p.brand}</span>
           <span className="text-xl font-extrabold tracking-[-0.02em]">{p.name}</span>
@@ -235,6 +240,18 @@ function Detail({ p, skus, canEdit, canEditTag, busy, run, onDeleted }: { p: Pro
               추가
             </button>
           </form>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-3 border-b border-ink p-5">
+        <h2 className="m-0 text-[17px] font-extrabold">사진</h2>
+        <p className="m-0 text-sm text-sub">
+          {p.photo?.front ? '누끼·쇠 옷걸이 편집됨' : '아직 편집 안 됨 (상품 사진을 그대로 행거에 걸어요)'} · {p.garment_type === 'bottom' ? '하의' : '상의·원피스'}
+        </p>
+        {canEdit && (
+          <a href={`/photo.html?product=${encodeURIComponent(p.id)}`} className={`${BTN_QUIET} self-start no-underline`}>
+            {p.photo?.front ? '사진 고치기' : '사진 편집'}
+          </a>
         )}
       </div>
 
@@ -420,7 +437,7 @@ export default function Products() {
                         <tr key={p.id} className={sel ? 'bg-soft outline-2 -outline-offset-2 outline-ink' : ''}>
                           <td className={TD}>
                             <button type="button" onClick={() => setSelected(p.id)} className="flex items-center gap-3 text-left" aria-pressed={sel}>
-                              {p.image_url ? <img src={p.image_url} alt="" className="h-14 w-[42px] shrink-0 bg-soft object-cover" /> : <span className="h-14 w-[42px] shrink-0 bg-soft" />}
+                              {thumbOf(p) ? <img src={thumbOf(p)!} alt="" className="h-14 w-[42px] shrink-0 bg-soft object-contain" /> : <span className="h-14 w-[42px] shrink-0 bg-soft" />}
                               <span className="flex min-w-0 flex-col">
                                 <span className="font-semibold">{p.name}</span>
                                 <span className="text-xs text-sub">{p.brand}</span>
