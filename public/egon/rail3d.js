@@ -52,7 +52,8 @@ function prepFor(item) {
 
 /* ---------- 행거 하나 ---------- */
 class Rail {
-  constructor() {
+  constructor(opts = {}) {
+    this.solo = !!opts.solo;   // 상품 화면: 한 벌을 정면으로, 이름표·안내 없이
     this.canvas = document.createElement('canvas'); this.canvas.className = 'r3c';
     this.labels = document.createElement('div'); this.labels.className = 'r3l';
     this.hint = document.createElement('p'); this.hint.className = 'r3h';
@@ -99,6 +100,7 @@ class Rail {
     cv.addEventListener('pointerup', e => {
       if (!this.down || Math.hypot(e.clientX - this.down[0], e.clientY - this.down[1]) > 8) return;   // 끌기(옆 행거로 넘기기)는 무시
       const g = this.pick(e);
+      if (this.solo) { if (g) this.kick(g, 0.09); return; }
       if (e.pointerType === 'mouse') { if (g) { this.kick(g, 0.09); location.hash = g.item.href; } return; }
       if (!g) return this.setFocus(null);
       if (this.focus === g) location.hash = g.item.href; else { this.setFocus(g); this.kick(g, 0.06); }
@@ -110,7 +112,7 @@ class Rail {
   attach(box) {
     if (this.box !== box) {
       if (this.box) this.ro.unobserve(this.box);
-      this.box = box; box.append(this.canvas, this.labels, this.hint); this.ro.observe(box);
+      this.box = box; box.append(this.canvas, this.labels); if (!this.solo) box.append(this.hint); this.ro.observe(box);
     }
     this.resize();
   }
@@ -123,7 +125,10 @@ class Rail {
     let o = hit.object; while (o && !o.userData.rigOf) o = o.parent;
     return o ? o.userData.rigOf : null;
   }
-  setFocus(g) { if (g !== this.focus) { this.focus = g; if (g) this.kick(g, 0.05); } }
+  setFocus(g) {
+    if (this.solo) { if (g && g !== this.hoverKick) this.kick(g, 0.04); this.hoverKick = g; return; }   // 한 벌 모드: 늘 정면, 마우스를 대면 살짝 흔들림
+    if (g !== this.focus) { this.focus = g; if (g) this.kick(g, 0.05); }
+  }
   kick(g, a) { g.kick = a; g.kickAt = performance.now() / 1000; }
   buildBar() {
     if (this.bar) { this.scene.remove(this.bar); this.bar.traverse(o => o.geometry && o.geometry.dispose()); }
@@ -146,7 +151,7 @@ class Rail {
       this.rigs.forEach(g => { this.scene.remove(g.rig); g.label.remove(); });
       this.rigs = [];
       const n = items.length, span = Math.max(0, n - 1) * PITCH;
-      this.BAR = Math.max(1.2, span + 0.7);
+      this.BAR = this.solo ? 0.8 : Math.max(1.2, span + 0.7);
       this.buildBar();
       items.forEach((item, i) => {
         const rig = new THREE.Group(), baseX = -span / 2 + PITCH * i; rig.position.x = baseX; this.scene.add(rig);
@@ -160,13 +165,14 @@ class Rail {
           const L = gm.userData.layers;
           g.tex = { front: { on: L.front.material.map, off: null, src: p.front }, back: L.back ? { on: L.back.material.map, off: null, src: p.back } : null };
           const swing = hangOnBar(gm, item.type, this.wire);   // 고리는 봉에 걸리고, 흔들림 축도 봉
-          g.swing = swing; g.swivel = swing.userData.swivel; g.swivel.rotation.y = g.yaw;
+          g.swing = swing; g.swivel = swing.userData.swivel; g.swivel.rotation.y = g.yaw;   // (한 벌 모드는 yaw 0 = 정면)
           g.garment = gm; g.size = gm.userData.size; rig.add(swing);
           this.maxH = Math.max(...this.rigs.map(r => r.size.h)); this.resize();
           this.applyLit(g);
         });
         this.applyLit(g);
       });
+      if (this.solo) { this.focus = this.rigs[0] ?? null; if (this.focus) { this.focus.yaw = 0; } }
       this.maxH = 60; this.resize();
     } else {
       items.forEach((item, i) => { const g = this.rigs[i]; g.item = item; this.applyLit(g); });
@@ -192,8 +198,8 @@ class Rail {
     this.renderer.setSize(w, h, false);
     const cam = this.camera; cam.aspect = w / h;
     const v = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(v) * cam.aspect);
-    const top = 0.07, bottom = -(0.08 + this.maxH * CM + (SMALL ? 0.22 : 0.18));   // 아래는 이름표 자리
-    if (SMALL) {
+    const top = 0.07, bottom = -(0.08 + this.maxH * CM + (this.solo ? 0.06 : SMALL ? 0.22 : 0.18));   // 아래는 이름표 자리 (한 벌 모드는 없음)
+    if (SMALL && !this.solo) {
       const want = Math.round(Math.min(innerHeight * 0.72, Math.max(320, w * (top - bottom + 0.06) / (this.BAR + 0.16))));
       // 높이는 상자마다 다음 프레임에 (레일을 다시 그리면 상자가 새로 생김 / ResizeObserver 안에서 바로 바꾸면 경고)
       if (this.box.style.height !== want + 'px') { const box = this.box; requestAnimationFrame(() => { box.style.height = want + 'px'; }); }
@@ -246,8 +252,8 @@ function tick() {
 }
 window.EGON3D = webglOK() ? {
   ok: true,
-  mount(box, hangerId, items) {
-    let r = rails.get(hangerId); if (!r) { r = new Rail(); rails.set(hangerId, r); }
+  mount(box, hangerId, items, opts = {}) {
+    let r = rails.get(hangerId); if (!r) { r = new Rail(opts); rails.set(hangerId, r); }
     r.attach(box); r.setItems(items);
     if (!loop) { loop = true; requestAnimationFrame(tick); }
   },

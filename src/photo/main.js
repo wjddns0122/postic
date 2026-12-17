@@ -289,7 +289,7 @@ $('#save').addEventListener('click', async () => {
     const prep = finish(st.src, edit(), st.type, st.orig);
     if (!prep) throw new Error('남은 옷이 없어요. 지운 부분을 되돌려 주세요.');
     const v = Date.now(), photo = { v, anchor: prep.anchor, edit: edit(), back: null };
-    const files = { front: [scaled(prep.front, 1400), 'image/webp'], back: prep.back ? [scaled(prep.back, 1400), 'image/webp'] : null, cut: [st.src, 'image/webp'], orig: st.orig ? [st.orig, 'image/jpeg'] : null };
+    const files = { full: [scaled(prep.canvas, 1400), 'image/webp'], front: [scaled(prep.front, 1400), 'image/webp'], back: prep.back ? [scaled(prep.back, 1400), 'image/webp'] : null, cut: [st.src, 'image/webp'], orig: st.orig ? [st.orig, 'image/jpeg'] : null };
     for (const [k, f] of Object.entries(files)) {
       if (!f) continue;
       const blob = await toBlob(f[0], f[1], f[1] === 'image/jpeg' ? 0.9 : 0.92);
@@ -302,7 +302,7 @@ $('#save').addEventListener('click', async () => {
     const { error } = await erp.rpc('erp_set_photo', { p_product: product.id, p_type: st.type, p_photo: photo });
     if (error) throw error;
     const old = product.photo; product.photo = photo; product.garment_type = st.type;
-    const stale = old ? ['front', 'back', 'cut', 'orig'].map((k) => old[k]).filter((x) => x && !Object.values(photo).includes(x)) : [];
+    const stale = old ? ['full', 'front', 'back', 'cut', 'orig'].map((k) => old[k]).filter((x) => x && !Object.values(photo).includes(x)) : [];
     if (stale.length) await erp.storage.from(BUCKET).remove(stale);   // 예전 사진 정리 (실패해도 저장은 된 것)
     status('저장했어요. 손님 사이트 행거에 바로 걸려요.');
   } catch (e) {

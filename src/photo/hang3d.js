@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 export const CM = 0.01;
 export const WIRE = 0.14;           // 철사 반지름 (cm)
 export const CURVE = 4.5;           // 옷 몸통이 뒤로 휘는 정도 (가장자리에서 cm)
-export const LAYER = 0.7;           // 앞판·뒤판 사이 반 간격 (cm). 옷걸이는 이 사이에 들어간다
+export const LAYER = 0.4;           // 앞판·뒤판 사이 반 간격 (cm). 옷걸이는 이 사이에 들어간다 (넓으면 옆에서 볼 때 갈라져 보인다)
 export const HOOK_X = 1.6;          // 고리 꼭대기가 고리 기둥에서 왼쪽으로 떨어진 거리 (cm)
 
 export function wireMaterial(env) {

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { erp } from '../client'
 import { check, loadGoogleSheet } from '../api'
 import { BeaconPicker, useBeacons } from '../beacons'
-import { canEditPhoto, deleteNotice, deleteQuestion, formatMac, formatWon, photoUrl, roleAtLeast, sheetLinked, type GoogleSheetStatus } from '../model'
+import { canEditPhoto, deleteNotice, deleteQuestion, formatMac, formatWon, HANGER_IDS, photoUrl, roleAtLeast, sheetLinked, type GoogleSheetStatus } from '../model'
 import { Badge, BTN_LINE, BTN_PRIMARY, BTN_QUIET, BTN_TEXT, Empty, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, TABLE, TableBox, Tabs, TD, TH, useAction, useLoad, useMe, type Tone } from '../ui'
 
 type Status = 'active' | 'hidden' | 'archived'
@@ -17,7 +17,7 @@ type Product = {
   status: Status
   image_url: string | null
   garment_type: string
-  photo: { front?: string } | null
+  photo: { front?: string; full?: string } | null
   hanger: string
   mac: string | null
   major: number | null
@@ -87,37 +87,91 @@ function SkuRow({ s, canEdit, busy, onSave }: { s: Sku; canEdit: boolean; busy: 
   )
 }
 
-/** 시트 원장 칸 (시트에서만 고친다) */
-const LEDGER_FIELDS: [keyof Product, string][] = [
-  ['ledger_no', 'No.'],
-  ['purchased_on', '매입일자'],
-  ['location', '보관위치'],
-  ['condition_grade', '상태등급'],
-  ['measurements', '실측'],
-  ['selling_point', '셀링포인트'],
-  ['flaws', '하자'],
-  ['care', 'Care'],
-  ['supplier', '매입처'],
-  ['sales_channel', '판매채널'],
+/** 상품 입력칸: 구글시트 원장과 같은 칸을 ERP 등록·수정에서 모두 다룬다 (사이즈·재고·매입가는 사이즈 칸에서) */
+type FieldKind = 'text' | 'number' | 'date' | 'long' | 'status' | 'hanger' | 'url'
+type FieldGroup = '기본' | '원장' | '사진'
+const PRODUCT_FIELDS: { key: keyof Product; label: string; kind: FieldKind; group: FieldGroup; required?: boolean }[] = [
+  { key: 'name', label: '상품명', kind: 'text', group: '기본', required: true },
+  { key: 'brand', label: '브랜드', kind: 'text', group: '기본' },
+  { key: 'category', label: '카테고리', kind: 'text', group: '기본' },
+  { key: 'color', label: '컬러', kind: 'text', group: '기본' },
+  { key: 'material', label: '소재', kind: 'text', group: '기본' },
+  { key: 'price', label: '판매가', kind: 'number', group: '기본', required: true },
+  { key: 'status', label: '판매상태', kind: 'status', group: '기본' },
+  { key: 'hanger', label: '행거', kind: 'hanger', group: '기본' },
+  { key: 'ledger_no', label: 'No.', kind: 'number', group: '원장' },
+  { key: 'purchased_on', label: '매입일자', kind: 'date', group: '원장' },
+  { key: 'location', label: '보관위치', kind: 'text', group: '원장' },
+  { key: 'condition_grade', label: '상태등급', kind: 'text', group: '원장' },
+  { key: 'measurements', label: '실측', kind: 'long', group: '원장' },
+  { key: 'selling_point', label: '셀링포인트', kind: 'long', group: '원장' },
+  { key: 'flaws', label: '하자', kind: 'long', group: '원장' },
+  { key: 'care', label: 'Care', kind: 'text', group: '원장' },
+  { key: 'supplier', label: '매입처', kind: 'text', group: '원장' },
+  { key: 'sales_channel', label: '판매채널', kind: 'text', group: '원장' },
+  { key: 'image_url', label: '상품 사진 주소 (사진 편집을 안 했을 때 쓰는 사진)', kind: 'url', group: '사진' },
 ]
+type FormValues = Record<string, string>
+const toForm = (p: Partial<Product>): FormValues => Object.fromEntries(PRODUCT_FIELDS.map((f) => [f.key, p[f.key] == null ? '' : String(p[f.key])]))
+/** 저장할 값: 빈칸은 ''(지우기), 판매가는 숫자 */
+const toPayload = (v: FormValues) => Object.fromEntries(PRODUCT_FIELDS.map((f) => [f.key, f.key === 'price' ? Number((v.price ?? '').trim() || 0) : (v[f.key] ?? '').trim()]))
+
+function ProductFields({ v, onChange, disabled, idp }: { v: FormValues; onChange: (k: string, value: string) => void; disabled: boolean; idp: string }) {
+  return (
+    <>
+      {(['기본', '원장', '사진'] as const).map((g) => (
+        <div key={g} role="group" aria-label={g} className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
+          <h3 className="m-0 text-[13px] font-bold sm:col-span-2">{g === '원장' ? '원장 (시트와 같은 칸)' : g}</h3>
+          {PRODUCT_FIELDS.filter((f) => f.group === g).map((f) => {
+            const id = `${idp}-${f.key}`, val = v[f.key] ?? '', change = (e: { target: { value: string } }) => onChange(f.key, e.target.value)
+            const cls = `${INPUT} w-full min-w-0 ${f.kind === 'number' || f.kind === 'date' ? MONO : ''}`
+            return (
+              <div key={f.key} className={`flex flex-col gap-1 ${f.kind === 'long' || f.kind === 'url' ? 'sm:col-span-2' : ''}`}>
+                <label htmlFor={id} className="text-xs font-medium text-sub">
+                  {f.label}
+                  {f.required ? ' *' : ''}
+                </label>
+                {f.kind === 'status' ? (
+                  <select id={id} value={val} disabled={disabled} onChange={change} className={cls}>
+                    <option value="active">판매 중 (손님에게 보임)</option>
+                    <option value="hidden">숨김</option>
+                    <option value="archived">보관</option>
+                  </select>
+                ) : f.kind === 'hanger' ? (
+                  <select id={id} value={val} disabled={disabled} onChange={change} className={cls}>
+                    {[...new Set([...HANGER_IDS, ...(val ? [val] : [])])].map((h) => <option key={h} value={h}>{h}</option>)}
+                  </select>
+                ) : f.kind === 'long' ? (
+                  <textarea id={id} rows={2} value={val} disabled={disabled} onChange={change} className={`${cls} h-auto py-2`} />
+                ) : (
+                  <input id={id} type={f.kind === 'number' ? 'number' : f.kind === 'date' ? 'date' : f.kind === 'url' ? 'url' : 'text'} min={f.kind === 'number' ? 0 : undefined}
+                    required={f.required} value={val} disabled={disabled} onChange={change} className={cls} />
+                )}
+              </div>
+            )
+          })}
+        </div>
+      ))}
+    </>
+  )
+}
 
 /** 목록·상세 썸네일: ERP에서 편집한 누끼 사진이 있으면 그것, 없으면 상품 사진 */
-const thumbOf = (p: Product) => photoUrl(p.photo?.front) ?? p.image_url
+const thumbOf = (p: Product) => photoUrl(p.photo?.full ?? p.photo?.front) ?? p.image_url
 
 function Detail({ p, skus, canEdit, canEditTag, canPhoto, busy, run, onDeleted }: { p: Product; skus: Sku[]; canEdit: boolean; canEditTag: boolean; canPhoto: boolean; busy: string | null; run: (key: string, fn: () => Promise<unknown>) => Promise<boolean>; onDeleted: (notice: string) => void }) {
-  const [form, setForm] = useState(p)
+  const [form, setForm] = useState(() => toForm(p))
   const [size, setSize] = useState('')
   const beacons = useBeacons(canEditTag)
   const [tagNote, setTagNote] = useState<string | null>(null)
-  useEffect(() => setForm(p), [p])
-  const set = (k: keyof Product) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
+  useEffect(() => setForm(toForm(p)), [p])
 
   const save = (e: FormEvent) => {
     e.preventDefault()
     run(`save:${p.id}`, async () =>
       check(
         await erp.rpc('erp_save_product', {
-          p: { id: p.id, name: form.name, brand: form.brand, price: Number(form.price), color: form.color, material: form.material, category: form.category, status: form.status },
+          p: { id: p.id, ...toPayload(form) },
         }),
       ),
     )
@@ -139,33 +193,7 @@ function Detail({ p, skus, canEdit, canEditTag, canPhoto, busy, run, onDeleted }
 
       <form onSubmit={save} className="grid grid-cols-1 gap-3 border-b border-ink p-5 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
         <h2 className="m-0 text-[17px] font-extrabold sm:col-span-2">정보</h2>
-        {(
-          [
-            ['name', '이름'],
-            ['brand', '브랜드'],
-            ['price', '판매가'],
-            ['color', '색'],
-            ['material', '소재'],
-            ['category', '분류'],
-          ] as const
-        ).map(([k, label]) => (
-          <div key={k} className="flex flex-col gap-1">
-            <label htmlFor={`f-${k}`} className="text-xs font-medium text-sub">
-              {label}
-            </label>
-            <input id={`f-${k}`} type={k === 'price' ? 'number' : 'text'} value={form[k] ?? ''} disabled={!canEdit} onChange={set(k)} className={`${INPUT} w-full min-w-0 ${k === 'price' ? MONO : ''}`} />
-          </div>
-        ))}
-        <div className="flex flex-col gap-1">
-          <label htmlFor="f-status" className="text-xs font-medium text-sub">
-            판매 상태
-          </label>
-          <select id="f-status" value={form.status} disabled={!canEdit} onChange={set('status')} className={`${INPUT} w-full min-w-0`}>
-            <option value="active">판매 중 (손님에게 보임)</option>
-            <option value="hidden">숨김</option>
-            <option value="archived">보관</option>
-          </select>
-        </div>
+        <ProductFields v={form} onChange={(k, value) => setForm((f) => ({ ...f, [k]: value }))} disabled={!canEdit} idp="f" />
         {canEdit && (
           <div className="flex justify-end sm:col-span-2">
             <button type="submit" disabled={busy === `save:${p.id}`} className={BTN_PRIMARY}>
@@ -174,20 +202,6 @@ function Detail({ p, skus, canEdit, canEditTag, canPhoto, busy, run, onDeleted }
           </div>
         )}
       </form>
-
-      {LEDGER_FIELDS.some(([k]) => p[k] != null && p[k] !== '') && (
-        <div className="flex flex-col gap-3 border-b border-ink p-5">
-          <h2 className="m-0 text-[17px] font-extrabold">원장</h2>
-          <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">
-            {LEDGER_FIELDS.filter(([k]) => p[k] != null && p[k] !== '').map(([k, label]) => (
-              <div key={k} className="contents">
-                <dt className="text-xs text-sub">{label}</dt>
-                <dd className={`m-0 normal-case ${k === 'ledger_no' || k === 'purchased_on' ? MONO : ''}`}>{String(p[k])}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
 
       <div className="flex flex-col gap-3 border-b border-ink p-5">
         <h2 className="m-0 text-[17px] font-extrabold">사이즈 · 재고</h2>
@@ -315,8 +329,11 @@ export default function Products() {
   const [selected, setSelected] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
-  const [newName, setNewName] = useState('')
-  const [newPrice, setNewPrice] = useState('')
+  const blank = () => toForm({ status: 'active', hanger: 'HG-01' })
+  const [newForm, setNewForm] = useState<FormValues>(blank)
+  const [newSize, setNewSize] = useState('FREE')
+  const [newQty, setNewQty] = useState('1')
+  const [newCost, setNewCost] = useState('')
   const { data, error, setError, reload } = useLoad(loadAll, [], 10_000) // 시트에서 고친 값이 10초 안에 보이게
   const { busy, run } = useAction(reload, setError)
 
@@ -332,13 +349,20 @@ export default function Products() {
     e.preventDefault()
     let createdId: string | null = null
     const ok = await run('create', async () => {
-      const p = check(await erp.rpc('erp_save_product', { p: { name: newName, price: Number(newPrice) } })) as unknown as Product
+      const p = check(await erp.rpc('erp_save_product', { p: toPayload(newForm) })) as unknown as Product
       createdId = p.id
+      if (newSize.trim()) {   // 표기사이즈 + 재고 + 매입가: 시트의 표기사이즈·재고·매입가 칸과 같다
+        const sku = check(await erp.rpc('erp_save_sku', { p_product: p.id, p_size: newSize.trim(), p_cost: newCost.trim() ? Number(newCost) : undefined })) as unknown as { id: string }
+        const qty = Number(newQty)
+        if (qty > 0) check(await erp.rpc('erp_receive_stock', { p_sku: sku.id, p_qty: qty, p_note: '상품 등록' }))
+      }
     })
     if (ok && createdId) {
       setCreating(false)
-      setNewName('')
-      setNewPrice('')
+      setNewForm(blank())
+      setNewSize('FREE')
+      setNewQty('1')
+      setNewCost('')
       setTab('all')
       setSelected(createdId)
     }
@@ -351,7 +375,7 @@ export default function Products() {
         sub={
           linked
             ? `${products.length}개 · 구글시트와 연결돼 있어요. 여기서 고쳐도, 시트에서 고쳐도 10초 안에 서로 맞춰져요.`
-            : `${products.length}개 · 새 상품은 '숨김'으로 만들어지고, 판매 중으로 바꾸면 손님에게 보여요.`
+            : `${products.length}개 · 판매상태가 '판매 중'인 옷만 손님에게 보여요.`
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -371,25 +395,33 @@ export default function Products() {
       <ErrorBox message={error} />
       {notice && <p role="status" className="m-0 text-sm text-ok-text">{notice}</p>}
       {creating && (
-        <form onSubmit={create} className="flex flex-wrap items-end gap-3 border border-ink bg-surface p-5">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="c-name" className="text-xs font-medium text-sub">
-              이름
-            </label>
-            <input id="c-name" required value={newName} onChange={(e) => setNewName(e.target.value)} className={`${INPUT} w-64`} />
+        <form onSubmit={create} className="grid grid-cols-1 gap-4 border border-ink bg-surface p-5 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
+          <h2 className="m-0 text-[17px] font-extrabold sm:col-span-2">상품 등록</h2>
+          <ProductFields v={newForm} onChange={(k, value) => setNewForm((f) => ({ ...f, [k]: value }))} disabled={false} idp="c" />
+          <div role="group" aria-label="사이즈·재고" className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-3">
+            <h3 className="m-0 text-[13px] font-bold sm:col-span-3">사이즈 · 재고 · 매입가</h3>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="c-size" className="text-xs font-medium text-sub">표기사이즈</label>
+              <input id="c-size" value={newSize} maxLength={10} onChange={(e) => setNewSize(e.target.value)} className={`${INPUT} ${MONO}`} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="c-qty" className="text-xs font-medium text-sub">재고 (벌)</label>
+              <input id="c-qty" type="number" min={0} value={newQty} onChange={(e) => setNewQty(e.target.value)} className={`${INPUT} ${MONO}`} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="c-cost" className="text-xs font-medium text-sub">매입가 (원)</label>
+              <input id="c-cost" type="number" min={0} value={newCost} onChange={(e) => setNewCost(e.target.value)} className={`${INPUT} ${MONO}`} />
+            </div>
+            <p className="m-0 text-xs text-sub sm:col-span-3">재고가 0이면 손님 화면에 &lsquo;판매 완료&rsquo;로 보여요. 사이즈를 더 넣으려면 만든 뒤 상품의 사이즈 칸에서 추가해요.</p>
           </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="c-price" className="text-xs font-medium text-sub">
-              판매가
-            </label>
-            <input id="c-price" required type="number" min={0} value={newPrice} onChange={(e) => setNewPrice(e.target.value)} className={`${INPUT} w-36 ${MONO}`} />
+          <div className="flex items-center justify-end gap-3 sm:col-span-2">
+            <button type="button" onClick={() => setCreating(false)} className={BTN_TEXT}>
+              닫기
+            </button>
+            <button type="submit" disabled={busy === 'create'} className={BTN_PRIMARY}>
+              {busy === 'create' ? '만드는 중…' : '만들기'}
+            </button>
           </div>
-          <button type="submit" disabled={busy === 'create'} className={BTN_PRIMARY}>
-            {busy === 'create' ? '만드는 중…' : '만들기'}
-          </button>
-          <button type="button" onClick={() => setCreating(false)} className={BTN_TEXT}>
-            닫기
-          </button>
         </form>
       )}
 

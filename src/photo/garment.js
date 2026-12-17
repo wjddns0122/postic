@@ -187,7 +187,7 @@ export function applyEdits(c, anchor, type = 'top', orig = null) {
   return out;
 }
 
-/** 앞판: 목 구멍(꼭짓점 위쪽 + 앞 목선 U자 안쪽)을 투명하게. 옷걸이가 이 구멍으로만 보인다 */
+/** 앞판: 목 구멍(꼭짓점 바로 위 ~ 앞 목선 U자 안쪽)을 투명하게. 옷걸이가 이 구멍으로만 보인다 */
 export function carveNeck(c, A) {
   const W = c.width, H = c.height, out = document.createElement('canvas'); out.width = W; out.height = H;
   const x = out.getContext('2d'); x.drawImage(c, 0, 0);
@@ -195,7 +195,7 @@ export function carveNeck(c, A) {
   if (hw <= 0) return out;
   for (let X = Math.max(0, Math.floor(A.x - hw)); X <= Math.min(W - 1, Math.ceil(A.x + hw)); X++) {
     const t = (X - A.x) / hw, bottom = ny + hd * (1 - t * t);
-    for (let y = 0; y < Math.min(H, bottom); y++) a[(y * W + X) * 4 + 3] = 0;
+    for (let y = Math.max(0, Math.floor(ny - hd * 0.6)); y < Math.min(H, bottom); y++) a[(y * W + X) * 4 + 3] = 0;   // 꼭짓점 바로 위부터 (모자 전체를 뚫으면 3D에서 갈라져 보인다)
   }
   x.putImageData(d, 0, 0);
   return out;
@@ -215,7 +215,7 @@ export function finish(c, anchor, type = 'top', orig = null) {
   if (type !== 'bottom' && (anchor.hw ?? 0) > 0) {
     const m = document.createElement('canvas'); m.width = W; m.height = H; const mx = m.getContext('2d');
     mx.drawImage(done, 0, 0); mx.globalCompositeOperation = 'destination-in';
-    const ny0 = anchor.y ?? anchor.cut; mx.fillRect(anchor.x - anchor.hw * 1.8, 0, anchor.hw * 3.6, ny0 + anchor.hd * 1.8);
+    const ny0 = anchor.y ?? anchor.cut, top0 = Math.max(0, ny0 - anchor.hd * 1.2); mx.fillRect(anchor.x - anchor.hw * 1.8, top0, anchor.hw * 3.6, ny0 + anchor.hd * 1.8 - top0);
     back = crop(m);
   }
   const ow = out.width, oh = out.height, ny = anchor.y ?? anchor.cut;
