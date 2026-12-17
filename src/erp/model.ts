@@ -305,6 +305,14 @@ export function pickTag(rows: NearbyTag[], productId: string): TagPick {
   return { kind: 'other', mac: top.mac, rssi: top.rssi, productId: top.product_id, productName: top.product_name ?? top.product_id, hanger: top.hanger, crowded }
 }
 
+/** 이 신호가 들어오는 가장 가까운 등록 거리 단계 (태그 등록의 '등록 거리'와 같은 기준) */
+export function reachLabel(rssi: number): string {
+  if (rssi >= -50) return '바짝'
+  if (rssi >= -60) return '가까이'
+  if (rssi >= -70) return '조금 멀리'
+  return '멀리'
+}
+
 /** MAC 끝 네 자리 (태그 뒷면 스티커와 맞춰 보기 쉽게) */
 export const shortMac = (mac: string | null) => (mac ? `…${mac.slice(-4, -2)}:${mac.slice(-2)}` : '없음')
 

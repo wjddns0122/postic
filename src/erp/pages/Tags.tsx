@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { erp } from '../client'
 import { check } from '../api'
-import { dayLabel, formatMac, gatewayName, HANGER_IDS, isOnline, pickTag, roleAtLeast, seoulDay, seoulStamp, shiftDay, shortMac, type NearbyTag, type TagPick } from '../model'
+import { dayLabel, formatMac, gatewayName, HANGER_IDS, isOnline, pickTag, reachLabel, roleAtLeast, seoulDay, seoulStamp, shiftDay, shortMac, type NearbyTag, type TagPick } from '../model'
 import { Badge, BTN_LINE, BTN_PRIMARY, BTN_QUIET, BTN_TEXT, Empty, ErrorBox, INPUT, Loading, MONO, PageHeader, Panel, TABLE, TableBox, Tabs, TD, TH, useAction, useLoad, useMe } from '../ui'
 
 type TagRow = { key: string; product: string | null; mac: string | null; rssi: number | null; last_seen: string | null; simulated: boolean; online: boolean }
@@ -82,6 +83,61 @@ function Away({ threshold }: { threshold: number }) {
                   <td className={`${TD} ${MONO} text-right font-semibold`}>{r.away_minutes}분</td>
                   <td className={`${TD} ${MONO} text-right`}>{r.away_count}회</td>
                   <td className={`${TD} ${MONO} text-right text-sub`}>{r.avg_rssi == null ? '—' : `${r.avg_rssi} dBm`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableBox>
+      )}
+    </Panel>
+  )
+}
+
+/* ---------- 지금 잡히는 태그: 옷에 안 붙은 새 태그도 바로 보인다 ---------- */
+function Seen() {
+  const [rows, setRows] = useState<NearbyTag[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    const tick = async () => {
+      try {
+        const r = (check(await erp.rpc('erp_tag_nearby', { p_min_rssi: -100, p_seconds: 10 })) ?? []) as NearbyTag[]
+        if (alive) { setRows(r); setError(null) }
+      } catch (e) {
+        if (alive) setError((e as Error).message)
+      }
+    }
+    void tick()
+    const id = setInterval(tick, 2000)
+    return () => {
+      alive = false
+      clearInterval(id)
+    }
+  }, [])
+
+  return (
+    <Panel title="지금 잡히는 태그" meta={rows ? `${rows.length}개 · 최근 10초` : '최근 10초'}>
+      <ErrorBox message={error} />
+      {!rows && !error && <div className="px-6 pb-5"><Loading /></div>}
+      {rows && rows.length === 0 && <Empty>게이트에 잡히는 태그가 없어요. 태그를 켜고 게이트 가까이 가져와 주세요.</Empty>}
+      {rows && rows.length > 0 && (
+        <TableBox>
+          <table className={`${TABLE} min-w-[640px]`}>
+            <thead>
+              <tr>
+                <th scope="col" className={TH}>MAC</th>
+                <th scope="col" className={`${TH} text-right`}>신호</th>
+                <th scope="col" className={TH}>거리</th>
+                <th scope="col" className={TH}>옷</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.mac}>
+                  <td className={`${TD} ${MONO} text-[13px]`}>{formatMac(r.mac)}</td>
+                  <td className={`${TD} ${MONO} text-right text-[13px]`}>{r.rssi} dBm</td>
+                  <td className={`${TD} text-[13px]`}>{reachLabel(r.rssi)}</td>
+                  <td className={TD}>{r.product_name ? `${r.product_name}${r.hanger ? ` · ${r.hanger}` : ''}` : <Badge tone="caution">아직 안 붙음</Badge>}</td>
                 </tr>
               ))}
             </tbody>
@@ -176,7 +232,12 @@ function Register({ gatewayAlive, canEdit }: { gatewayAlive: boolean; canEdit: b
         {done && <p role="status" className="m-0 text-sm text-ok-text">{done}</p>}
       </div>
       {!data && !error && <div className="px-6 pb-5"><Loading /></div>}
-      {data && here.length === 0 && <Empty>{hanger}에 걸린 옷이 없어요. 위에서 옷을 가져오세요.</Empty>}
+      {data && products.length === 0 && (
+        <Empty>
+          아직 등록된 옷이 없어요. <Link to="../products" relative="path" className="font-semibold text-ink underline">상품</Link>에서 옷을 먼저 등록하면 여기서 태그를 붙일 수 있어요.
+        </Empty>
+      )}
+      {data && products.length > 0 && here.length === 0 && <Empty>{hanger}에 걸린 옷이 없어요. 위에서 옷을 가져오세요.</Empty>}
       {data && here.length > 0 && (
         <TableBox>
           <table className={`${TABLE} min-w-[640px]`}>
@@ -282,10 +343,12 @@ export default function Tags() {
             ))}
           </section>
 
+          {roleAtLeast(me.role, 'manager') && <Seen />}
+
           <Register gatewayAlive={data.gateway.alive} canEdit={roleAtLeast(me.role, 'manager')} />
 
-          <Panel title="태그" meta={`${data.rows.length}개`}>
-            {data.rows.length === 0 && <Empty>수신된 태그가 없어요.</Empty>}
+          <Panel title="옷에 붙은 태그" meta={`${data.rows.length}개`}>
+            {data.rows.length === 0 && <Empty>옷에 붙은 태그가 아직 없어요. 새 태그는 위 &lsquo;태그 등록&rsquo;에서 옷에 붙여요.</Empty>}
             {data.rows.length > 0 && (
               <TableBox>
                 <table className={`${TABLE} min-w-[680px]`}>
