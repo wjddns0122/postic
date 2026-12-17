@@ -2,7 +2,7 @@
 // 탭마다 1행은 상태 줄, 2행은 제목, 3행부터 데이터. POSTIC이 쓰는 탭은 이 두 개뿐이다
 import type { Feed } from './inventory.ts'
 import type { Sales } from './sales.ts'
-import { LEDGER_HEADER } from './ledger.ts'
+import { COL, LEDGER_HEADER } from './ledger.ts'
 
 const LEDGER_HEADER_ROW = LEDGER_HEADER
 
@@ -134,13 +134,14 @@ export function salesTabRequests(p: { sheetId: number; sales: Sales; now: Date; 
   return { requests: [w.grow, w.write], count: t.count }
 }
 
-// ── 실시간 재고 탭 = 원장 (A~T 사장님 칸, U~X 시스템 칸). 데이터 행 r은 시트의 r+3행(0부터 r+2) ──
+// ── 실시간 재고 탭 = 원장 (A~U 사장님 칸, U = 행거 / V~Y 시스템 칸). 데이터 행 r은 시트의 r+3행(0부터 r+2) ──
 
 const DATA_START = 2
-const LEDGER_WIDTH = 24
-const SYSTEM_FROM = 21 // V
-const CODE_COL = 20 // U
+export const LEDGER_WIDTH = LEDGER_HEADER.length // 25 (A..Y)
+const SYSTEM_FROM = COL.presence // W
+const CODE_COL = COL.code // V
 const SALE_STATES = ['판매중', '판매완료', '숨김', '보관']
+const HANGERS = ['HG-01', 'HG-02', 'HG-03', 'HG-04']
 
 const valueCell = (v: string | number | null | undefined): Cell =>
   v === null || v === undefined || v === '' ? {} : { userEnteredValue: typeof v === 'number' ? { numberValue: v } : { stringValue: v } }
@@ -213,6 +214,16 @@ export function ledgerLayoutRequests(p: {
           condition: { type: 'ONE_OF_LIST', values: SALE_STATES.map((v) => ({ userEnteredValue: v })) },
           showCustomUi: true,
           strict: false, // 원장 붙여넣기의 비슷한 말(판매됨 등)도 받는다
+        },
+      },
+    },
+    {
+      setDataValidation: {
+        range: { sheetId, startRowIndex: DATA_START, endRowIndex: rowCount, startColumnIndex: COL.hanger, endColumnIndex: COL.hanger + 1 },
+        rule: {
+          condition: { type: 'ONE_OF_LIST', values: HANGERS.map((v) => ({ userEnteredValue: v })) },
+          showCustomUi: true,
+          strict: false, // '3', '행거 3'처럼 적어도 받는다 (동기화가 HG-03으로 맞춤)
         },
       },
     },

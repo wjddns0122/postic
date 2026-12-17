@@ -5,9 +5,11 @@
 /** A..X. A~S는 에곤 원장과 같은 순서라 원장을 3행 A열에 그대로 붙여 넣을 수 있다 */
 export const LEDGER_HEADER = [
   'No.', '매입일자', '보관위치', '브랜드', '카테고리', '상품명', '컬러', '표기사이즈', '실측', '상태등급', '셀링포인트',
-  '하자', '소재', 'Care', '매입가', '판매가', '판매상태', '매입처', '판매채널', '재고', '상품코드', '매장', '마지막 감지', '알림',
+  '하자', '소재', 'Care', '매입가', '판매가', '판매상태', '매입처', '판매채널', '재고', '행거', '상품코드', '매장', '마지막 감지', '알림',
 ]
-export const COL = { status: 16, stock: 19, code: 20, presence: 21, seen: 22, alert: 23 } as const
+export const COL = { status: 16, stock: 19, hanger: 20, code: 21, presence: 22, seen: 23, alert: 24 } as const
+/** 사장님이 고치는 칸 A..U (U = 행거) */
+export const EDIT_WIDTH = 21
 
 export type LedgerFields = {
   ledger_no: number | null
@@ -30,6 +32,7 @@ export type LedgerFields = {
   supplier: string | null
   sales_channel: string | null
   stock: number
+  hanger: string // HG-01 .. (손님 화면 행거)
 }
 export type DbRow = { sku_id: string; product_id: string; fields: LedgerFields }
 export type Snapshot = Record<string, LedgerFields>
@@ -45,8 +48,8 @@ export type Plan = {
   rowOf: Record<string, number> // sku_id -> 데이터 행 번호(0부터, 3행이 0)
 }
 
-type Kind = 'int' | 'date' | 'text' | 'money' | 'name' | 'size' | 'price'
-/** A..T 중 판매상태(Q)·재고(T)를 뺀 칸 */
+type Kind = 'int' | 'date' | 'text' | 'money' | 'name' | 'size' | 'price' | 'hanger'
+/** A..U 중 판매상태(Q)·재고(T)를 뺀 칸 */
 const SIMPLE: { col: number; key: Exclude<keyof LedgerFields, 'status' | 'stock'>; kind: Kind; bad: string }[] = [
   { col: 0, key: 'ledger_no', kind: 'int', bad: 'No.는 숫자로 적어 주세요' },
   { col: 1, key: 'purchased_on', kind: 'date', bad: '매입일자는 2026-12-01처럼 적어 주세요' },
@@ -66,6 +69,7 @@ const SIMPLE: { col: number; key: Exclude<keyof LedgerFields, 'status' | 'stock'
   { col: 15, key: 'price', kind: 'price', bad: '판매가는 숫자로 적어 주세요' },
   { col: 17, key: 'supplier', kind: 'text', bad: '' },
   { col: 18, key: 'sales_channel', kind: 'text', bad: '' },
+  { col: 20, key: 'hanger', kind: 'hanger', bad: '행거는 HG-01~HG-04처럼 적어 주세요' },
 ]
 /** 상품 전체에 걸린 값 (같은 상품의 여러 사이즈 줄에 똑같이 보인다) */
 const SKU_LEVEL = new Set<keyof LedgerFields>(['size', 'cost', 'stock'])
@@ -108,6 +112,14 @@ const STATUS_WORDS: Record<string, 'active' | 'sold' | 'hidden' | 'archived'> = 
   숨김: 'hidden', 보류: 'hidden', 준비중: 'hidden',
   보관: 'archived', 삭제: 'archived',
 }
+/** 행거: HG-03 · hg-3 · HG3 · 3 · 03 · 행거 3 -> 'HG-03'. 비면 null(그대로 둠) */
+export function parseHanger(v: unknown): string | null | 'bad' {
+  if (blank(v)) return null
+  const m = String(v).trim().replace(/\s+/g, '').replace(/^행거/, '').match(/^(?:HG)?-?(\d{1,2})$/i)
+  const n = m ? Number(m[1]) : NaN
+  return Number.isInteger(n) && n >= 1 && n <= 99 ? `HG-${String(n).padStart(2, '0')}` : 'bad'
+}
+
 export function parseStatus(v: unknown): 'active' | 'sold' | 'hidden' | 'archived' | null | 'bad' {
   if (blank(v)) return null
   return STATUS_WORDS[String(v).trim().replace(/\s+/g, '').toLowerCase()] ?? 'bad'
@@ -131,6 +143,8 @@ function parseCell(kind: Kind, v: unknown): unknown {
       return text(v) ?? 'missing'
     case 'size':
       return text(v) ?? 'FREE'
+    case 'hanger':
+      return parseHanger(v)
     default:
       return text(v)
   }
@@ -143,9 +157,9 @@ const SHOWN_TEXT = { active: '판매중', sold: '판매완료', hidden: '숨김'
 
 const toSerial = (iso: string) => Math.round((Date.parse(`${iso}T00:00:00Z`) - SERIAL_EPOCH) / DAY)
 
-/** A..T 표시 값. 날짜는 시트 날짜 값(숫자) */
+/** A..U 표시 값. 날짜는 시트 날짜 값(숫자) */
 export function toCells(f: LedgerFields): (string | number)[] {
-  const out: (string | number)[] = Array(20).fill('')
+  const out: (string | number)[] = Array(EDIT_WIDTH).fill('')
   for (const c of SIMPLE) {
     const v = f[c.key]
     out[c.col] = v === null ? '' : c.kind === 'date' ? toSerial(String(v)) : (v as string | number)
@@ -214,6 +228,7 @@ export function planSync(input: PlanInput, newId: () => string): Plan {
         const v = parsed[c.key]
         ;(f as Record<string, unknown>)[c.key] = v === 'bad' || v === 'missing' ? (c.key === 'price' ? 0 : null) : v
       }
+      f.hanger = f.hanger ?? 'HG-01' // 행거 칸이 비었거나 틀리면 HG-01
       f.status = noPrice || statusIn === 'hidden' ? 'hidden' : 'active'
       f.stock = typeof stockIn === 'number' ? stockIn : sold ? 0 : 1
       const productId = code ? code.split('/')[0] : freshId()
@@ -253,6 +268,7 @@ export function planSync(input: PlanInput, newId: () => string): Plan {
     for (const c of SIMPLE) {
       const v = parsed[c.key]
       if (v === 'bad' || v === 'missing') continue
+      if (c.kind === 'hanger' && v === null) continue // 행거 칸을 비우면 그대로 둔다
       if (!snap) {
         if (!same(v, d.fields[c.key])) (writes as Record<string, unknown>)[c.key] = d.fields[c.key]
         continue
@@ -329,7 +345,7 @@ export function planSync(input: PlanInput, newId: () => string): Plan {
 export const FIELD_COL: Record<keyof LedgerFields, number> = {
   ledger_no: 0, purchased_on: 1, location: 2, brand: 3, category: 4, name: 5, color: 6, size: 7, measurements: 8,
   condition_grade: 9, selling_point: 10, flaws: 11, material: 12, care: 13, cost: 14, price: 15, status: 16,
-  supplier: 17, sales_channel: 18, stock: 19,
+  supplier: 17, sales_channel: 18, stock: 19, hanger: 20,
 }
 
 /** DB에서 바뀐 값을 시트 칸 쓰기로. 재고·상태가 바뀌면 판매상태(Q)와 재고(T)를 같이 쓴다 */
