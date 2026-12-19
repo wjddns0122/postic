@@ -24,12 +24,30 @@ const prepCache = new Map();
 function loadImage(url) {
   return new Promise((ok, no) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = no; im.src = url; });
 }
-function pale(src) {   // 감지 안 된 옷: 흑백 + 벽색으로 흐리게
+function pale(src) {   // 감지 안 된 옷: 거의 흑백 + 살짝 흐리게 (무슨 옷인지는 보이게)
   if (!src) return null;
   const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
-  const x = c.getContext('2d'); x.filter = 'grayscale(1)'; x.drawImage(src, 0, 0); x.filter = 'none';
-  x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(246,245,242,.66)'; x.fillRect(0, 0, c.width, c.height);
+  const x = c.getContext('2d'); x.filter = 'grayscale(.6) contrast(.95)'; x.drawImage(src, 0, 0); x.filter = 'none';
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(246,245,242,.24)'; x.fillRect(0, 0, c.width, c.height);
   return c;
+}
+/** 사진이 없는 옷: 네모 카드 대신 옷 모양 실루엣 (상의 = 자켓, 하의 = 바지) + '사진 준비 중' */
+function silhouette(type) {
+  const W = 600, H = 760, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#ecebe7'); g.addColorStop(1, '#e1ded9');
+  x.beginPath();
+  if (type === 'bottom') {
+    x.moveTo(170, 20); x.lineTo(430, 20); x.lineTo(470, 740); x.lineTo(330, 740); x.lineTo(300, 260); x.lineTo(270, 740); x.lineTo(130, 740);
+  } else {
+    x.moveTo(240, 40); x.lineTo(150, 72); x.lineTo(72, 112); x.lineTo(40, 520); x.lineTo(110, 532); x.lineTo(142, 250); x.lineTo(150, 700);
+    x.lineTo(450, 700); x.lineTo(458, 250); x.lineTo(490, 532); x.lineTo(560, 520); x.lineTo(528, 112); x.lineTo(450, 72); x.lineTo(360, 40);
+    x.quadraticCurveTo(300, 86, 240, 40);
+  }
+  x.closePath(); x.fillStyle = g; x.fill(); x.lineWidth = 3; x.strokeStyle = '#d3cfc8'; x.stroke();
+  x.fillStyle = '#aaa59d'; x.font = '500 34px -apple-system, "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.fillText('사진 준비 중', 300, type === 'bottom' ? 150 : 420);
+  const anchor = type === 'bottom' ? { x: 0.5, y: 20 / H, l: 170 / W, r: 430 / W, sw: 0.45 } : { x: 0.5, y: 46 / H, l: 0.25, r: 0.75, sw: 0.66 };
+  return { canvas: c, front: c, back: null, anchor };
 }
 function prepFor(item) {
   const key = item.photo ? `p|${item.photo.front}` : `i|${item.img}|${item.type}|${item.placeholder ? 1 : 0}`;
@@ -38,8 +56,8 @@ function prepFor(item) {
       const [front, back] = await Promise.all([loadImage(item.photo.front).then(toCanvas), item.photo.back ? loadImage(item.photo.back).then(toCanvas).catch(() => null) : null]);
       return { canvas: front, front, back, anchor: { ...NO_ANCHOR, ...item.photo.anchor } };
     }
+    if (item.placeholder) return silhouette(item.type);
     const c = toCanvas(await loadImage(item.img));
-    if (item.placeholder) return { canvas: c, front: c, back: null, anchor: NO_ANCHOR };
     try {   // 편집 안 한 상품 사진: 흰 배경 지우기 → 고리 자르기 → 걸 자리 찾기 (AI 누끼는 ERP 편집에서)
       if (!isTransparent(c)) keyWhite(c);
       const p = prepare(c, item.type);
