@@ -88,6 +88,7 @@ main{min-height:calc(100vh - 84px);display:flex;flex-direction:column}
 .row dt{color:var(--mute)}.row dd{margin:0;font-weight:500}
 .b-black,.b-line,.b-soft{height:56px;padding:0 26px;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font-size:15px;border:0;cursor:pointer}
 .b-black{background:var(--ink);color:#fff}.b-line{border:1px solid var(--ink);background:#fff}.b-soft{background:#f2f2f2}
+.b-off{background:#f2f2f2;color:var(--mute);cursor:default}
 .b-text{border:0;background:none;color:var(--soft);text-decoration:underline;cursor:pointer;font-size:15px;min-height:44px}
 .big{font-weight:700;font-size:124px;line-height:128px;letter-spacing:-1px}
 .thumb{flex:0 0 64px;height:72px;background:#f4f4f2;display:flex;align-items:center;justify-content:center}
@@ -241,6 +242,8 @@ const CUTOUTS = { 'A7-32F1': 'p_jacket.webp', 'B2-19C7': 'p_cord.webp', 'C4-77A0
 const COLOR_HEX = { '블랙': '#1a1a1a', '화이트': '#f4f2ee', '아이보리': '#efe8da', '베이지': '#d8cfc2', '카멜': '#b08a5a', '브라운': '#5a3a28', '그레이': '#8a8d90', '차콜': '#3b3d40', '네이비': '#1f2a44', '블루': '#2f5d9a', '카키': '#6b6a3f', '그린': '#3e5e44', '레드': '#b5371f', '토프': '#8a7d70', '크림': '#efe6d4' };
 const LIVE = { ok: false, error: '' };
 let SB = null;
+/* supabase-js는 then을 불러야 요청을 보낸다. 실패해도 손님 화면에는 영향 없음 */
+const track = (type, id = null) => { if (SB) SB.rpc('track_event', { p_device: DEVICE, p_type: type, p_product: id }).then(() => {}, () => {}); };
 const DEVICE = (() => { try { let d = localStorage.getItem('egon-device'); if (!d) { d = 'web-' + Math.random().toString(36).slice(2, 14); localStorage.setItem('egon-device', d); } return d; } catch (e) { return 'web-' + Math.random().toString(36).slice(2, 14); } })();
 
 /* address·hours·instagram은 비워 두면 룩북 매장 안내에 안 보인다 (사장님 확인 뒤 채우기) */
@@ -359,6 +362,10 @@ function sizeInfo(p) {
   return { unit, label: sys.label, list, value: unit === 'free' ? 'FREE' : value };
 }
 const slug = id => id.toLowerCase();
+/* 주문할 때의 옷 정보. 팔린 옷이 판매 목록에서 내려가도 피팅·픽업 화면은 이걸로 보여준다 */
+const snap = p => ({ name: p.name, color: p.color, img: p.img, price: p.price, size: sizeInfo(p).value });
+const orderedItem = o => byId(o.id) || { name: o.id, color: '', img: '', price: null, size: '', ...(o.item || {}), id: o.id, gone: true };
+const itemMeta = (o, p) => [p.color, (o.item && o.item.size) || (p.gone ? '' : sizeInfo(p).value)].filter(Boolean).map(esc).join(' · ');
 const fromSlug = s => PRODUCTS.find(p => slug(p.id) === s);
 const ARROW = c => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>`;
 const BACK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>`;
@@ -519,7 +526,7 @@ function sizeGrid(p) {
 }
 function renderProduct(p) {
   S.lastProduct = p.id; save();
-  if (SB) try { SB.rpc('track_event', { p_device: DEVICE, p_type: 'view_product', p_product: p.id }); } catch (e) {}
+  track('view_product', p.id);
   const h = hangerOf(p.id), hi = HANGERS.indexOf(h), sys = sizeInfo(p);
   const lit = p.on && !S.scanning;
   $('#app').innerHTML = `<div class="wrap">
@@ -553,7 +560,7 @@ function renderProduct(p) {
       </dl>
       <div style="margin-top:28px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
         <button class="b-soft" id="doFit" type="button">피팅하기</button>
-        <a class="b-black" href="#buy-${slug(p.id)}">구매하기</a>
+        <span id="buySlot" data-sold="${!!isSold(p)}" style="display:contents">${buyButton(p, '구매하기')}</span>
       </div>
       <p style="margin:14px 0 0;font-size:12px;line-height:19px;color:var(--soft)">피팅은 직원이 ${STORE.fittingRoom}에 준비해 드리고, 구매하시면 ${STORE.pickupFloor} 픽업 데스크에서 전달해 드립니다.</p>
     </div>
@@ -607,13 +614,13 @@ function renderLookbook() {
     <div style="flex:1 1 380px;display:flex;flex-direction:column">
       <h2 style="margin:0;font-size:15px;font-weight:700">매장 안내</h2>
       <div class="rows" style="margin-top:14px">
-        <a class="srow" href="#fitting"><span class="sthumb" style="background:#1c1a18"><img src="${IMG('fitting.webp')}" alt=""></span><span class="sbody"><b class="en">${STORE.fittingRoom} <span style="font-family:'Noto Sans KR';font-weight:500;font-size:15px">피팅룸</span></b><span>${fit ? (fit.pos > 1 ? `지금 ${fit.pos}번째 순서예요` : '피팅룸이 배정됐어요') : '요청하면 순서대로 안내해 드려요'}</span></span><span class="schev">›</span></a>
+        <a class="srow" href="#fitting"><span class="sthumb" style="background:#1c1a18"><img src="${IMG('fitting.webp')}" alt=""></span><span class="sbody"><b class="en">${STORE.fittingRoom} <span style="font-family:'Noto Sans KR';font-weight:500;font-size:15px">피팅룸</span></b><span>${fit ? (fit.pos > 1 ? `지금 ${fit.pos}번째 순서예요` : fit.status === 'ready' ? '지금 입장하실 수 있어요' : '피팅룸이 배정됐어요') : '요청하면 순서대로 안내해 드려요'}</span></span><span class="schev">›</span></a>
         <a class="srow" href="#pickup"><span class="sthumb en" style="font-weight:700;font-size:28px;background:none;justify-content:flex-start">${STORE.pickupFloor}</span><span class="sbody"><b>픽업 데스크</b><span>입구 좌측 · 번호로 받아가세요</span></span><span class="schev">›</span></a>
         ${info.map(([k, v]) => `<div class="row" style="min-height:56px"><span style="color:var(--mute)">${k}</span><b style="font-weight:500;text-align:right">${esc(v)}</b></div>`).join('')}
       </div>
       <h2 style="margin:36px 0 0;font-size:15px;font-weight:700">내 진행 상황</h2>
       <div class="rows" style="margin-top:14px">
-        ${active.length ? active.map(h => { const p = byId(h.id); const [label, color] = orderState(h); return `<a class="row" href="#${h.type === 'fitting' ? 'fitting' : 'pickup'}" style="min-height:64px;text-decoration:none"><span style="display:flex;gap:12px;align-items:center">${h.type === 'fitting' ? DOOR(18) : BAG(18)}${h.type === 'fitting' ? '피팅' : '픽업'} · ${esc(p ? p.name : h.id)}</span><b style="display:flex;align-items:center;gap:8px"><i style="width:8px;height:8px;border-radius:50%;background:${color}"></i>${label}</b></a>`; }).join('')
+        ${active.length ? active.map(h => { const p = orderedItem(h); const [label, color] = orderState(h); return `<a class="row" href="#${h.type === 'fitting' ? 'fitting' : 'pickup'}" style="min-height:64px;text-decoration:none"><span style="display:flex;gap:12px;align-items:center">${h.type === 'fitting' ? DOOR(18) : BAG(18)}${h.type === 'fitting' ? '피팅' : '픽업'} · ${esc(p.name)}</span><b style="display:flex;align-items:center;gap:8px"><i style="width:8px;height:8px;border-radius:50%;background:${color}"></i>${label}</b></a>`; }).join('')
           : `<div class="row" style="min-height:76px;justify-content:flex-start;gap:14px">${BAG(20)}<span style="color:#444">진행 중인 주문이 없어요</span></div>`}
       </div>
       <p class="en light" style="margin:auto 0 0;padding-top:20px;font-size:12px">${esc(STORE.name)} ${esc(STORE.branch)} · ${esc(STORE.zone)}</p>
@@ -630,6 +637,7 @@ function orderState(h) {
   if (h.status === 'ready') return [h.type === 'fitting' ? '입장 가능' : '받으러 오세요', 'var(--teal)'];
   return ['준비 중', 'var(--blue)'];
 }
+const buyButton = (p, label) => p.gone || isSold(p) ? `<button class="b-black b-off" type="button" disabled>${p.gone ? '판매 종료' : '판매 완료'}</button>` : `<a class="b-black" href="#buy-${slug(p.id)}">${label}</a>`;
 function pickupSteps(status) {
   const at = status === 'done' ? 3 : status === 'ready' ? 2 : 1;
   const step = (i, label) => `<li><span class="sd${i === at && at < 3 ? ' pulse' : ''}" style="background:${i < at || at === 3 ? '#111' : i === at ? 'var(--blue)' : '#fff'};${i > at ? 'border:2px solid #cfcfcf' : ''}"></span>${i < 3 ? `<span class="sl"${i < at ? ' style="background:#111"' : ''}></span>` : '<span></span>'}<b${i > at ? ' style="color:#8a8a8a;font-weight:500"' : ''}>${label}</b></li>`;
@@ -672,8 +680,8 @@ function historySection(type) {
   if (!rows.length) return '';
   const when = t => { const d = new Date(t); const p = n => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
   return `<section class="sec"><div class="sec-h"><h2>${type === 'fitting' ? '내 피팅 기록' : '내 구매 기록'}</h2></div><div class="rows">${rows.map(h => {
-    const p = byId(h.id); const [label, color] = orderState(h);
-    return `<a class="row hist" href="#product-${slug(h.id)}"><span class="thumb" style="flex-basis:56px;height:64px"><img src="${IMG(p ? p.img : '')}" alt=""></span><span class="hist-b"><b>${esc(p ? p.name : h.id)}</b><span>${when(h.at)}${h.no ? ` · <span class="en">No. ${esc(h.no)}</span>` : ''}</span></span><b class="hist-s"><i style="background:${color}"></i>${label}</b></a>`;
+    const p = orderedItem(h); const [label, color] = orderState(h);
+    return `<a class="row hist" href="#product-${slug(h.id)}"><span class="thumb" style="flex-basis:56px;height:64px"><img src="${IMG(p.img)}" alt=""></span><span class="hist-b"><b>${esc(p.name)}</b><span>${when(h.at)}${h.no ? ` · <span class="en">No. ${esc(h.no)}</span>` : ''}</span></span><b class="hist-s"><i style="background:${color}"></i>${label}</b></a>`;
   }).join('')}</div></section>`;
 }
 function renderFitting() {
@@ -693,10 +701,10 @@ async function requestFitting(id) {
     if (btn) { btn.disabled = true; btn.textContent = '요청하는 중…'; }
     const { data, error } = await SB.rpc('place_order', { p_device: DEVICE, p_product: id, p_size: si.keyOf ? si.keyOf(si.value) : si.value, p_type: 'fitting', p_pay_method: null });
     if (error) { if (btn) { btn.disabled = false; btn.textContent = '피팅하기'; } return showToast(orderError(error)); }
-    S.fitting = { id, orderId: data.id, pos: 2, at: Date.now() };
-    S.history.unshift({ orderId: data.id, type: 'fitting', id, at: Date.now(), status: data.status || 'preparing' });
+    S.fitting = { id, item: snap(p), orderId: data.id, pos: 2, at: Date.now() };
+    S.history.unshift({ orderId: data.id, type: 'fitting', id, item: snap(p), at: Date.now(), status: data.status || 'preparing' });
     save(); await syncOrders();
-  } else S.fitting = { id, pos: 2, at: Date.now() };
+  } else S.fitting = { id, item: snap(p), pos: 2, at: Date.now() };
   save(); go('#fitting');
 }
 function renderFittingMain() {
@@ -715,10 +723,10 @@ function renderFittingMain() {
       </div></div>`;
     return;
   }
-  const p = byId(f.id);
+  const p = orderedItem(f);
   const item = `<div style="display:flex;align-items:center;gap:18px;min-height:96px;border-bottom:1px solid var(--line)">
       <div class="thumb"><img src="${IMG(p.img)}" alt="${esc(p.name)}"></div>
-      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px">${esc(p.name)}</span><span style="font-size:13px;color:var(--mute)">${esc(p.color)} · ${esc(sizeInfo(p).value)}${f.pos > 1 ? ' · 피팅 요청됨' : ''}</span></div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px">${esc(p.name)}</span><span style="font-size:13px;color:var(--mute)">${itemMeta(f, p)}${f.pos > 1 ? ' · 피팅 요청됨' : ''}</span></div>
       <span class="en" style="font-weight:700;font-size:14px;color:var(--mute)">${esc(p.id)}</span></div>`;
   const photo = cap => `<figure class="fig" style="height:560px;background:#1c1a18"><img src="${IMG('fitting.webp')}" alt="피팅룸 ${STORE.fittingRoom}"><figcaption style="top:20px;bottom:auto;color:#e8e2d8" class="light">${cap}</figcaption></figure>`;
   if (f.pos > 1) {
@@ -733,27 +741,29 @@ function renderFittingMain() {
           <li><span class="qn en pulse" style="background:var(--blue);color:#fff">${f.pos}</span><b>나</b></li><li class="ql" style="background:#e2e2e2"></li>
           <li><span class="qn" style="border:2px solid #cfcfcf">${DOOR(18, '#9a9a9a', 2)}</span><span style="color:#8a8a8a">입장</span></li>
         </ol>
-        <div style="margin-top:auto;padding-top:32px;display:flex;gap:10px;flex-wrap:wrap"><a class="b-black" href="#buy-${slug(p.id)}">이 옷 구매하기${ARROW('#fff')}</a><a class="b-line" href="#rail-1">기다리는 동안 둘러보기</a><button class="b-text" id="cancel" type="button">요청 취소</button></div>
+        <div style="margin-top:auto;padding-top:32px;display:flex;gap:10px;flex-wrap:wrap">${buyButton(p, '이 옷 구매하기' + ARROW('#fff'))}<a class="b-line" href="#rail-1">기다리는 동안 둘러보기</a><button class="b-text" id="cancel" type="button">요청 취소</button></div>
       </div>
       <div style="flex:1 1 480px;max-width:600px;display:flex;flex-direction:column">${photo(STORE.fittingRoom + ' · 이용 중')}${item}</div>
     </div>`;
     // 예시: 앞 사람이 끝나면 순서가 줄어듭니다 (실제 연결 시 서버 값으로 대체)
     if (!LIVE.ok) timers.push(setTimeout(() => { if (S.fitting) { S.fitting.pos = 1; save(); if (location.hash === '#fitting') renderFitting(); } }, 12000));
   } else {
+    const ready = f.status === 'ready';
     $('#app').innerHTML = `<div class="wrap" style="gap:72px">
       <div style="flex:1 1 560px;display:flex;flex-direction:column">
-        <a class="back" href="#product-${slug(p.id)}">${BACK}상품으로 돌아가기</a>
+        ${p.gone ? `<a class="back" href="#rail-1">${BACK}행거로 돌아가기</a>` : `<a class="back" href="#product-${slug(p.id)}">${BACK}상품으로 돌아가기</a>`}
         <span class="light" style="margin-top:36px">Fitting room</span>
         <span class="big en">${STORE.fittingRoom}</span>
-        <h1 style="margin:18px 0 0;font-size:28px;line-height:40px;font-weight:700">피팅룸이 배정됐어요</h1>
-        <p class="p">직원이 고른 옷을 ${STORE.fittingRoom}에 준비해 드려요. 준비가 끝나면 이 화면에서 바로 알려드릴게요.</p>
+        <h1 style="margin:18px 0 0;font-size:28px;line-height:40px;font-weight:700">${ready ? '지금 입장하실 수 있어요' : '피팅룸이 배정됐어요'}</h1>
+        <p class="p">${ready ? `고른 옷을 ${STORE.fittingRoom}에 준비해 뒀어요. 편하게 입어보세요.` : `직원이 고른 옷을 ${STORE.fittingRoom}에 준비해 드려요. 준비가 끝나면 이 화면에서 바로 알려드릴게요.`}</p>
         <ol class="steps">
           <li><span class="sd" style="background:#111"></span><span class="sl" style="background:#111"></span><b>요청 완료</b></li>
-          <li><span class="sd pulse" style="background:var(--blue)"></span><span class="sl"></span><b>직원이 준비 중</b></li>
-          <li><span class="sd" style="border:2px solid #cfcfcf;background:#fff"></span><span style="color:#8a8a8a">입장 가능</span></li>
+          ${ready ? `<li><span class="sd" style="background:#111"></span><span class="sl" style="background:#111"></span><b>준비 완료</b></li>
+          <li><span class="sd pulse" style="background:var(--blue)"></span><b>입장 가능</b></li>` : `<li><span class="sd pulse" style="background:var(--blue)"></span><span class="sl"></span><b>직원이 준비 중</b></li>
+          <li><span class="sd" style="border:2px solid #cfcfcf;background:#fff"></span><span style="color:#8a8a8a">입장 가능</span></li>`}
         </ol>
         <div style="margin-top:auto;padding-top:32px;display:flex;gap:10px;flex-wrap:wrap">
-          <a class="b-black" href="#buy-${slug(p.id)}">이 옷 구매하기${ARROW('#fff')}</a>
+          ${buyButton(p, '이 옷 구매하기' + ARROW('#fff'))}
           <a class="b-line" href="#rail-1">행거 계속 둘러보기</a>
           <button class="b-text" id="cancel" type="button">요청 취소</button>
         </div>
@@ -766,7 +776,7 @@ function renderFittingMain() {
 
 /* ================= 05 BUY ================= */
 function renderBuy(p) {
-  const sys = sizeInfo(p);
+  const sys = sizeInfo(p), sold = isSold(p);
   $('#app').innerHTML = `<div class="wrap" style="gap:72px">
     <div style="flex:1 1 560px;display:flex;flex-direction:column">
       <a class="back" href="${S.fitting && S.fitting.id === p.id ? '#fitting' : '#product-' + slug(p.id)}">${BACK}${S.fitting && S.fitting.id === p.id ? '피팅룸으로 돌아가기' : '상품으로 돌아가기'}</a>
@@ -786,7 +796,9 @@ function renderBuy(p) {
       <div class="rows" style="margin-top:32px"><div class="row" style="min-height:72px;justify-content:flex-start"><span class="en" style="font-weight:700;font-size:22px">${STORE.pickupFloor}</span><span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">매장 픽업</b><span style="font-size:13px;color:var(--mute)">결제가 끝나면 1층 입구 좌측 픽업 데스크에서 바로 받아가세요</span></span></div></div>
     </div>
     <div style="flex:1 1 420px;max-width:520px;display:flex;flex-direction:column;padding-top:72px">
-      <h2 style="margin:0;font-size:15px;font-weight:700">결제 수단</h2>
+      ${sold ? `<h2 id="soldNote" style="margin:0;font-size:22px;line-height:30px;font-weight:700">이미 판매된 옷이에요</h2>
+      <p class="p">지금은 구매할 수 없어요. 매장의 다른 옷을 골라 주세요.</p>
+      <a class="b-black" href="#product" style="margin-top:24px;flex:none">다른 옷 보기</a>` : `<h2 style="margin:0;font-size:15px;font-weight:700">결제 수단</h2>
       <div class="rows" role="radiogroup" aria-label="결제 수단" style="margin-top:12px" id="pays"></div>
       <dl class="rows" style="margin-top:36px">
         <div class="row" style="border:0"><dt>상품 금액</dt><dd>${p.price ? won(p.price) : '매장 문의'}</dd></div>
@@ -794,9 +806,10 @@ function renderBuy(p) {
         <div class="row" style="min-height:64px;border:0"><dt style="color:var(--ink);font-weight:700;font-size:15px">총 결제 금액</dt><dd class="en" style="font-weight:700;font-size:26px">${p.price ? won(p.price) : '—'}</dd></div>
       </dl>
       <button class="b-black" id="payBtn" type="button" style="margin-top:20px;height:60px;justify-content:space-between;padding:0 10px 0 28px;font-weight:700;font-size:16px"><span>${esc(sizeInfo(p).value)} 사이즈${p.price ? ' · ' + won(p.price) : ''} 결제하기</span><span style="width:42px;height:42px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center">${ARROW('#fff')}</span></button>
-      <p style="margin:12px 0 0;font-size:12px;line-height:19px;color:var(--soft)">결제하면 픽업 번호가 바로 나와요.</p>
+      <p style="margin:12px 0 0;font-size:12px;line-height:19px;color:var(--soft)">결제하면 픽업 번호가 바로 나와요.</p>`}
     </div>
   </div>`;
+  if (sold) return;
   const paint = () => { $('#pays').innerHTML = PAYMENTS.map(m => `<button class="pay" type="button" role="radio" aria-checked="${S.pay === m.id}" data-id="${m.id}"><span class="radio"><i style="background:${S.pay === m.id ? '#111' : 'transparent'}"></i></span>${m.label}</button>`).join(''); };
   paint();
   $('#pays').onclick = e => { const b = e.target.closest('.pay'); if (b) { S.pay = b.dataset.id; paint(); } };
@@ -805,10 +818,15 @@ function renderBuy(p) {
     if (LIVE.ok) {
       btn.disabled = true;
       const { data, error } = await SB.rpc('place_order', { p_device: DEVICE, p_product: p.id, p_size: si.keyOf ? si.keyOf(si.value) : si.value, p_type: 'purchase', p_pay_method: S.pay });
-      if (error) { btn.disabled = false; return showToast(orderError(error)); }
-      S.order = { id: p.id, orderId: data.id, no: data.pickup_code, status: data.status, pay: S.pay };
-      S.history.unshift({ orderId: data.id, type: 'purchase', id: p.id, at: Date.now(), no: data.pickup_code, status: data.status });
-    } else S.order = { id: p.id, no: String(Math.floor(Math.random() * 900) + 100), pay: S.pay };
+      if (error) {
+        btn.disabled = false;
+        // 그사이 다른 손님이 샀으면 목록을 다시 받기 전이라도 판매 완료로 바꾼다
+        if (/out_of_stock/.test(error.message)) { const now = byId(p.id) || p; now.sizes = { ...now.sizes, [si.keyOf ? si.keyOf(si.value) : si.value]: 0 }; renderBuy(now); }
+        return showToast(orderError(error));
+      }
+      S.order = { id: p.id, item: snap(p), orderId: data.id, no: data.pickup_code, status: data.status, pay: S.pay };
+      S.history.unshift({ orderId: data.id, type: 'purchase', id: p.id, item: snap(p), at: Date.now(), no: data.pickup_code, status: data.status });
+    } else S.order = { id: p.id, item: snap(p), no: String(Math.floor(Math.random() * 900) + 100), pay: S.pay };
     if (S.fitting && S.fitting.id === p.id) S.fitting = null;
     save(); go('#pickup');
   };
@@ -828,20 +846,20 @@ function renderPickupMain() {
       </div></div>`;
     return;
   }
-  const p = byId(o.id);
+  const p = orderedItem(o), closed = o.outcome === 'cancelled' || o.outcome === 'refunded', [stateLabel, stateColor] = orderState(o);
   $('#app').innerHTML = `<div class="wrap" style="gap:72px">
     <div style="flex:1 1 520px;display:flex;flex-direction:column">
       <a class="back" href="#rail-1">${BACK}행거로 돌아가기</a>
       <span class="light" style="margin-top:36px">Pickup</span>
       <span class="big en">${STORE.pickupFloor}</span>
-      <h1 style="margin:18px 0 0;font-size:28px;line-height:40px;font-weight:700">픽업 데스크에서 받아가세요</h1>
-      <p class="p">1층 입구 좌측에 있어요. 픽업 번호를 보여주시면 바로 전달해 드려요.${o.pay === 'desk' ? ' 결제는 픽업 데스크에서 해주세요.' : ''}</p>
-      ${pickupSteps(o.status)}
+      <h1 style="margin:18px 0 0;font-size:28px;line-height:40px;font-weight:700">${closed ? (o.outcome === 'cancelled' ? '주문이 취소됐어요' : '환불된 주문이에요') : '픽업 데스크에서 받아가세요'}</h1>
+      <p class="p">${closed ? '궁금한 점은 픽업 데스크 직원에게 픽업 번호를 보여주세요.' : `1층 입구 좌측에 있어요. 픽업 번호를 보여주시면 바로 전달해 드려요.${o.pay === 'desk' ? ' 결제는 픽업 데스크에서 해주세요.' : ''}`}</p>
+      ${closed ? '' : pickupSteps(o.status)}
       <div class="rows" style="margin-top:36px">
-        ${o.status ? `<div class="row" style="min-height:56px"><span style="color:var(--mute)">준비 상태</span><b style="display:flex;align-items:center;gap:8px"><i style="width:8px;height:8px;border-radius:50%;background:${o.status === 'preparing' ? 'var(--blue)' : '#111'}"></i>${o.status === 'preparing' ? '준비 중' : o.status === 'done' ? '전달 완료' : '준비 완료 · 받아가세요'}</b></div>` : ''}<div class="row" style="min-height:72px"><span style="color:var(--mute)">픽업 번호</span><span class="en" style="font-weight:700;font-size:36px;letter-spacing:1px">${esc(o.no)}</span></div>
-        <div class="row" style="min-height:84px;justify-content:flex-start;gap:16px"><div class="thumb" style="flex-basis:56px;height:64px"><img src="${IMG(p.img)}" alt="${esc(p.name)}"></div><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px">${esc(p.name)}</span><span style="font-size:13px;color:var(--mute)">${esc(p.color)} · ${esc(sizeInfo(p).value)}</span></span><span style="font-size:15px">${p.price ? won(p.price) : ''}</span></div>
+        ${o.status ? `<div class="row" style="min-height:56px"><span style="color:var(--mute)">준비 상태</span><b style="display:flex;align-items:center;gap:8px"><i style="width:8px;height:8px;border-radius:50%;background:${closed ? stateColor : o.status === 'preparing' ? 'var(--blue)' : '#111'}"></i>${closed ? stateLabel : o.status === 'preparing' ? '준비 중' : o.status === 'done' ? '전달 완료' : '준비 완료 · 받아가세요'}</b></div>` : ''}<div class="row" style="min-height:72px"><span style="color:var(--mute)">픽업 번호</span><span class="en" style="font-weight:700;font-size:36px;letter-spacing:1px">${esc(o.no)}</span></div>
+        <div class="row" style="min-height:84px;justify-content:flex-start;gap:16px"><div class="thumb" style="flex-basis:56px;height:64px"><img src="${IMG(p.img)}" alt="${esc(p.name)}"></div><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px">${esc(p.name)}</span><span style="font-size:13px;color:var(--mute)">${itemMeta(o, p)}</span></span><span style="font-size:15px">${p.price ? won(p.price) : ''}</span></div>
       </div>
-      <div style="margin-top:auto;padding-top:28px;display:flex;gap:10px;flex-wrap:wrap"><a class="b-black" href="#rail-1">행거 계속 둘러보기</a><button class="b-text" id="done" type="button">받았어요</button></div>
+      <div style="margin-top:auto;padding-top:28px;display:flex;gap:10px;flex-wrap:wrap"><a class="b-black" href="#rail-1">행거 계속 둘러보기</a><button class="b-text" id="done" type="button">${closed ? '확인했어요' : '받았어요'}</button></div>
     </div>
     <div style="flex:1 1 520px;max-width:640px;display:flex;flex-direction:column;gap:14px">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-size:15px;font-weight:700">1층 안내</h2><span class="light">${esc(STORE.name)} ${esc(STORE.branch)} · ${esc(STORE.pickupFloor)}</span></div>
@@ -887,7 +905,11 @@ const refresh = () => {
       const chip = document.querySelector('.chip'), lit = p.on && !S.scanning, hg = hangerOf(p.id);
       if (chip) chip.innerHTML = `<i style="background:${lit ? 'var(--blue)' : '#9a9a9a'}"></i>${lit ? '인식됨' : '감지 안 됨'} · 행거 ${hg.id} 앞`;
       const dot = document.querySelector('.big-c i'); if (dot) { dot.style.background = lit ? 'var(--blue)' : '#6f767c'; dot.style.boxShadow = lit ? '0 0 6px 1px rgba(16,152,209,.7)' : 'none'; }
+      const slot = $('#buySlot'), sold = String(!!isSold(p));
+      if (slot && slot.dataset.sold !== sold) { slot.dataset.sold = sold; slot.innerHTML = buyButton(p, '구매하기'); }
     }
+  } else if (/^#buy-/.test(h)) {
+    const p = fromSlug(h.slice(5)); if (p && isSold(p) && !$('#soldNote')) renderBuy(p);
   }
 };
 window.EGON = {
@@ -900,7 +922,7 @@ window.EGON = {
 };
 /* ================= 운영 데이터 (Supabase) ================= */
 let SETTINGS = { rssi_threshold: -100, online_seconds: 6 };
-const orderError = e => /rate_limited/.test(e.message) ? '잠시 후 다시 시도해 주세요.' : /invalid_size/.test(e.message) ? '이 사이즈는 지금 요청할 수 없어요.' : '요청하지 못했어요. 직원에게 말씀해 주세요.';
+const orderError = e => /rate_limited/.test(e.message) ? '잠시 후 다시 시도해 주세요.' : /out_of_stock/.test(e.message) ? '방금 판매된 옷이에요.' : /invalid_size/.test(e.message) ? '이 사이즈는 지금 요청할 수 없어요.' : '요청하지 못했어요. 직원에게 말씀해 주세요.';
 function showToast(msg) {
   let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.style.cssText = 'position:fixed;left:50%;bottom:32px;transform:translateX(-50%);background:#111;color:#fff;padding:14px 22px;font-size:14px;z-index:50;max-width:90vw'; document.body.appendChild(t); }
   t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 3200);
@@ -943,10 +965,11 @@ async function syncOrders() {
     if (h && (h.status !== o.status || h.outcome !== o.outcome || h.no !== o.pickup_code)) { h.status = o.status; h.outcome = o.outcome; h.no = o.pickup_code; dirty = true; }
   });
   (data || []).forEach(o => {
-    if (S.order && S.order.orderId === o.id && S.order.status !== o.status) { S.order.status = o.status; S.order.no = o.pickup_code; dirty = true; }
+    if (S.order && S.order.orderId === o.id && (S.order.status !== o.status || (S.order.outcome || null) !== (o.outcome || null))) { S.order.status = o.status; S.order.outcome = o.outcome; S.order.no = o.pickup_code; dirty = true; }
     if (S.fitting && S.fitting.orderId === o.id) {
       if (o.status === 'done') { S.fitting = null; dirty = true; return; }
-      S.fitting.status = o.status; S.fitting.created = o.created_at;
+      if (S.fitting.status !== o.status) { S.fitting.status = o.status; dirty = true; }
+      S.fitting.created = o.created_at;
     }
   });
   if (S.fitting && S.fitting.created) {
@@ -977,7 +1000,7 @@ async function start() {
   setInterval(() => syncOrders(), 4000); syncOrders();
   setInterval(async () => { const { data } = await SB.from('products').select('id,name,brand,price,color,material,category,image_url,sizes,hanger,sort,major,minor,status,garment_type,photo').eq('status', 'active').order('sort'); if (data && JSON.stringify(data) !== JSON.stringify(start._last)) { start._last = data; applyProducts(data); await tick(); refresh(); } }, 30000);
   start._last = rows;
-  try { SB.rpc('track_event', { p_device: DEVICE, p_type: 'view_home', p_product: null }); } catch (e) {}
+  track('view_home');
 }
 function renderAdmin() {
   $('#app').innerHTML = `<div class="wrap" style="align-items:center;justify-content:center;text-align:center"><div style="max-width:620px">
