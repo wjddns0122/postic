@@ -68,24 +68,61 @@ function clipBody(mat, barW, clipX, zAt) {
  * 다듬은 사진 → 옷 (그룹: 뒤판 = 사진 전체, 앞판 = 목 구멍을 뚫은 사진). 옷걸이는 둘 사이에 들어간다.
  * anchor는 0~1 비율 {x, y, l, r, sw}. 실제 크기: 상의 폭 54cm·하의 폭 44cm·길이 105cm 안에서 사진 비율대로.
  */
-/** 봉 위로 올라가는 부분(모자 등)은 봉 뒤로 넘어간 것처럼 숨긴다. renderer.localClippingEnabled = true 필요 */
-export const RAIL_CLIP = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+
+export const PUFF = 2.6;            // 옷 두께: 앞판은 앞으로, 등판은 뒤로 최대 이만큼 부푼다 (cm)
+export const PUFF_R = 9;            // 옷 가장자리에서 이만큼(cm) 들어오면 최대 두께. 소매처럼 좁은 곳은 덜 부푼다
+export const PUFF_TOP = 10;         // 목 꼭짓점에서 이만큼(cm) 내려와야 다 부푼다. 모자·깃·목 구멍 둘레는 납작하게 둬야 뒤판과 어긋나 깨져 보이지 않는다
+
+/** 옷 모양(알파)을 격자 (cols+1)×(rows+1)로 줄여 가장자리까지 거리를 재고, 둥근 단면의 두께(cm)로 바꾼다. 격자 = PlaneGeometry 꼭짓점 순서 */
+function puffField(src, cols, rows, cw, ch, topY) {
+  const nx = cols + 1, ny = rows + 1, c = document.createElement('canvas'); c.width = nx; c.height = ny;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, nx, ny);
+  const a = x.getImageData(0, 0, nx, ny).data, d = new Float32Array(nx * ny), dg = Math.hypot(cw, ch);
+  for (let i = 0; i < d.length; i++) d[i] = a[i * 4 + 3] > 127 ? 1e9 : 0;
+  const at = (X, Y) => (X < 0 || Y < 0 || X >= nx || Y >= ny ? 0 : d[Y * nx + X]);
+  for (let Y = 0; Y < ny; Y++) for (let X = 0; X < nx; X++) { const i = Y * nx + X; if (d[i]) d[i] = Math.min(d[i], at(X - 1, Y) + cw, at(X, Y - 1) + ch, at(X - 1, Y - 1) + dg, at(X + 1, Y - 1) + dg); }
+  for (let Y = ny - 1; Y >= 0; Y--) for (let X = nx - 1; X >= 0; X--) { const i = Y * nx + X; if (d[i]) d[i] = Math.min(d[i], at(X + 1, Y) + cw, at(X, Y + 1) + ch, at(X + 1, Y + 1) + dg, at(X - 1, Y + 1) + dg); }
+  for (let i = 0; i < d.length; i++) {
+    const t = Math.min(1, d[i] / PUFF_R), u = Math.max(0, Math.min(1, ((((i / nx) | 0) * ch) - topY) / PUFF_TOP));   // 목 꼭짓점 위(모자·깃)는 납작하게, 그 아래로 PUFF_TOP cm에 걸쳐 부푼다
+    d[i] = PUFF * (1 - (1 - t) * (1 - t)) * u * u * (3 - 2 * u);
+  }
+  // 격자 계단(가장자리 톱니)을 펴려고 두 번 흐린다. 윤곽 밖으로 조금 번져도 그 픽셀은 투명이라 안 보인다
+  const tmp = new Float32Array(d.length);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let Y = 0; Y < ny; Y++) for (let X = 0; X < nx; X++) { let s = 0, n = 0; for (let k = -2; k <= 2; k++) { const q = X + k; if (q >= 0 && q < nx) { s += d[Y * nx + q]; n++; } } tmp[Y * nx + X] = s / n; }
+    for (let Y = 0; Y < ny; Y++) for (let X = 0; X < nx; X++) { let s = 0, n = 0; for (let k = -2; k <= 2; k++) { const q = Y + k; if (q >= 0 && q < ny) { s += tmp[q * nx + X]; n++; } } d[Y * nx + X] = s / n; }
+  }
+  return d;
+}
+
+/** 등판 무늬: 사진을 흐리고 어둡게 (단추·로고가 뒤에 비치지 않게, 옷 색만). 윤곽은 사진 그대로 */
+function rearOf(src) {
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const x = c.getContext('2d'), b = Math.max(4, Math.round(src.width / 60));
+  x.filter = `blur(${b}px) brightness(.86)`; x.drawImage(src, 0, 0); x.filter = 'none';
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(src, 0, 0);
+  return c;
+}
 
 export function garmentMesh(canvas, anchor, type, { front, back } = {}) {
   const iw = canvas.width, ih = canvas.height;
   const maxW = type === 'bottom' ? 44 : 54, maxH = 105;
   const s = Math.min(maxW / iw, maxH / ih), w = iw * s, h = ih * s;
-  const plane = (src, dz) => {
+  const cols = Math.max(24, Math.min(96, Math.round(w / 0.45))), rows = Math.max(24, Math.min(200, Math.round(h / 0.45))), cw = w / cols, ch = h / rows;
+  const plane = (src, dz, field = null, dir = 1) => {
     const tex = new THREE.CanvasTexture(src); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const geo = new THREE.PlaneGeometry(w * CM, h * CM, 40, 1), pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) / (w * CM / 2); pos.setZ(i, (dz - CURVE * x * x) * CM); }
+    const geo = new THREE.PlaneGeometry(w * CM, h * CM, field ? cols : 40, field ? rows : 1), pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) / (w * CM / 2); pos.setZ(i, (dz + (field ? dir * field[i] : 0) - CURVE * x * x) * CM); }
     geo.computeVertexNormals();
-    const m = mesh(geo, new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.14, clippingPlanes: [RAIL_CLIP] }));
+    const m = mesh(geo, new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.14 }));
     return m;
   };
   const g = new THREE.Group();
-  const fr = plane(front ?? canvas, LAYER);
+  const topY = (anchor.y ?? 0) * h, frontSrc = front ?? canvas, frontField = puffField(frontSrc, cols, rows, cw, ch, topY);   // 목 구멍 둘레도 가장자리라 깃처럼 안쪽으로 말린다
+  const fr = plane(frontSrc, LAYER, frontField, 1);
   g.add(fr);
+  const rearSrc = rearOf(canvas), rear = plane(rearSrc, -LAYER, puffField(canvas, cols, rows, cw, ch, topY), -1);   // 등판: 뒤로 부푼 몸통 (옆·뒤에서 두께가 보이게)
+  rear.receiveShadow = false; g.add(rear);
   let bk = null;
   if (back) {                                                           // 뒤판은 목 구멍 둘레만 (위치·크기는 전체 사진 기준으로 맞춘다)
     bk = plane(canvas, -LAYER); bk.material.map.image = back; bk.material.map.needsUpdate = true;
@@ -95,7 +132,12 @@ export function garmentMesh(canvas, anchor, type, { front, back } = {}) {
   g.userData.shoulder = (anchor.shoulder ?? []).map(([dx, dy]) => [dx * w, dy * h]);   // cm
   g.userData.anchor = { x: (anchor.x - 0.5) * w, y: (0.5 - anchor.y) * h, l: (anchor.l - 0.5) * w, r: (anchor.r - 0.5) * w, sw: (anchor.sw ?? 1) * w };
   g.userData.zAt = (xcm) => { const t = Math.max(-1, Math.min(1, xcm / (w / 2))); return -CURVE * t * t; };   // 두 판 사이 가운데 면
-  g.userData.layers = { back: bk, front: fr };
+  g.userData.puffAt = (xcm, ycm) => {                                   // 앞판이 그 자리(옷 가운데 기준 cm, 위가 +)에서 앞으로 부푼 정도
+    const X = Math.round((xcm + w / 2) / cw), Y = Math.round((h / 2 - ycm) / ch);
+    return X < 0 || Y < 0 || X > cols || Y > rows ? 0 : frontField[Y * (cols + 1) + X];
+  };
+  g.userData.layers = { back: bk, front: fr, rear };
+  g.userData.rearSrc = rearSrc;
   return g;
 }
 
@@ -111,7 +153,8 @@ export function hangOnBar(g, type, mat) {
   let body;
   if (type === 'bottom') {
     const cx = (an.l + an.r) / 2, waist = Math.max(8, an.r - an.l);
-    body = clipBody(mat, Math.max(30, waist + 5), [-(waist / 2 - 2), waist / 2 - 2], (x) => zAt(cx + x) + LAYER);   // 집게는 앞판 앞에서 문다
+    const puff = g.userData.puffAt ?? (() => 0);
+    body = clipBody(mat, Math.max(30, waist + 5), [-(waist / 2 - 2), waist / 2 - 2], (x) => zAt(cx + x) + LAYER + puff(cx + x, an.y - 2.2));   // 집게는 (부푼) 앞판 앞에서 문다
     g.position.set(-cx * CM, (body.userData.bar - 2.9 - an.y) * CM, 0);   // 허리선이 집게 아래쪽에 물리게
   } else {
     const half = Math.max(11, Math.min(21, an.sw * 0.44));          // 어깨가 좁은 옷이면 옷걸이도 작게

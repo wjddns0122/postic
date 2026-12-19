@@ -82,7 +82,6 @@ class Rail {
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-    r.localClippingEnabled = true;   // 봉 위로 올라간 모자 등은 봉 뒤로
     const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;   // 금속 반사에만
     this.steel = new THREE.MeshPhysicalMaterial({ color: 0x9a9ea3, metalness: 1, roughness: 0.34, anisotropy: 0.6, envMap: env, envMapIntensity: 0.55 });
     this.wire = wireMaterial(env);
@@ -181,7 +180,7 @@ class Rail {
           const gm = garmentMesh(p.canvas, p.anchor, item.type, { front: p.front, back: p.back });
           gm.userData.rigOf = g;
           const L = gm.userData.layers;
-          g.tex = { front: { on: L.front.material.map, off: null, src: p.front }, back: L.back ? { on: L.back.material.map, off: null, src: p.back } : null };
+          g.tex = { front: { on: L.front.material.map, off: null, src: p.front }, back: L.back ? { on: L.back.material.map, off: null, src: p.back } : null, rear: L.rear ? { on: L.rear.material.map, off: null, src: gm.userData.rearSrc } : null };
           const swing = hangOnBar(gm, item.type, this.wire);   // 고리는 봉에 걸리고, 흔들림 축도 봉
           g.swing = swing; g.swivel = swing.userData.swivel; g.swivel.rotation.y = g.yaw;   // (한 벌 모드는 yaw 0 = 정면)
           g.garment = gm; g.size = gm.userData.size; rig.add(swing);
@@ -202,7 +201,7 @@ class Rail {
     g.label.setAttribute('aria-label', `${it.name || ''} · ${it.state}`);
     g.label.innerHTML = `${it.brandHtml ? `<span class="br en">${it.brandHtml}</span>` : ''}<b>${it.nameHtml}</b>${it.priceText ? `<span class="p">${it.priceText}</span>` : ''}<span class="s"><i></i>${it.state}</span>`;
     if (!g.garment || !g.tex) return;
-    for (const k of ['front', 'back']) {
+    for (const k of ['front', 'back', 'rear']) {
       const t = g.tex[k]; if (!t) continue;
       if (!it.lit && !t.off) { t.off = new THREE.CanvasTexture(pale(t.src)); t.off.colorSpace = THREE.SRGBColorSpace; t.off.anisotropy = 8; }
       const map = it.lit ? t.on : t.off, m = g.garment.userData.layers[k].material;
