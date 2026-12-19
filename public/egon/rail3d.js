@@ -183,8 +183,8 @@ class Rail {
           g.tex = { front: { on: L.front.material.map, off: null, src: p.front }, back: L.back ? { on: L.back.material.map, off: null, src: p.back } : null, rear: L.rear ? { on: L.rear.material.map, off: null, src: gm.userData.rearSrc } : null };
           const swing = hangOnBar(gm, item.type, this.wire);   // 고리는 봉에 걸리고, 흔들림 축도 봉
           g.swing = swing; g.swivel = swing.userData.swivel; g.swivel.rotation.y = g.yaw;   // (한 벌 모드는 yaw 0 = 정면)
-          g.garment = gm; g.size = gm.userData.size; rig.add(swing);
-          this.maxH = Math.max(...this.rigs.map(r => r.size.h)); this.resize();
+          g.garment = gm; g.size = gm.userData.size; g.drop = swing.userData.drop; rig.add(swing);
+          this.maxH = Math.max(...this.rigs.map(r => r.size.h + (r.drop ?? 0))); this.resize();   // 옷걸이 목이 길어진 옷(모자)은 그만큼 아래로
           this.applyLit(g);
         });
         this.applyLit(g);
