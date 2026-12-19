@@ -27,8 +27,8 @@ const STEM = 3.0;                      // 봉 중심에서 고리 기둥 아래 
  * 봉에 걸린 고리. 원점 = 봉 중심. 고리 기둥은 봉 앞쪽(z = HOOK_R)으로 내려오고,
  * 그 위에서 봉을 앞→위→뒤로 감싼다. 옷은 이 기둥을 축으로 돈다(회전 고리).
  */
-export function barHook(mat) {
-  const pts = [[0, -STEM, HOOK_R], [0, -STEM * 0.5, HOOK_R]];
+export function barHook(mat, stem = STEM) {
+  const pts = [[0, -stem, HOOK_R], [0, -stem * 0.5, HOOK_R]];
   for (let i = 0; i <= 24; i++) { const t = (i / 24) * 215 * Math.PI / 180; pts.push([0, HOOK_R * Math.sin(t), HOOK_R * Math.cos(t)]); }
   return tube(pts, mat);
 }
@@ -72,6 +72,8 @@ function clipBody(mat, barW, clipX, zAt) {
 export const PUFF = 2.6;            // 옷 두께: 앞판은 앞으로, 등판은 뒤로 최대 이만큼 부푼다 (cm)
 export const PUFF_R = 9;            // 옷 가장자리에서 이만큼(cm) 들어오면 최대 두께. 소매처럼 좁은 곳은 덜 부푼다
 export const PUFF_TOP = 10;         // 목 꼭짓점에서 이만큼(cm) 내려와야 다 부푼다. 모자·깃·목 구멍 둘레는 납작하게 둬야 뒤판과 어긋나 깨져 보이지 않는다
+export const HOOD_BACK = 1.4;        // 목 꼭짓점 위(모자·뒷깃)는 이만큼(cm) 뒤로 젖힌다. 모자는 뒷목에 붙어 있어서 옷걸이 목(철사)보다 뒤에 선다
+export const HOOD_R = 4;            // 꼭짓점에서 이만큼(cm) 올라가며 다 젖힌다
 
 /** 옷 모양(알파)을 격자 (cols+1)×(rows+1)로 줄여 가장자리까지 거리를 재고, 둥근 단면의 두께(cm)로 바꾼다. 격자 = PlaneGeometry 꼭짓점 순서 */
 function puffField(src, cols, rows, cw, ch, topY) {
@@ -109,16 +111,24 @@ export function garmentMesh(canvas, anchor, type, { front, back } = {}) {
   const maxW = type === 'bottom' ? 44 : 54, maxH = 105;
   const s = Math.min(maxW / iw, maxH / ih), w = iw * s, h = ih * s;
   const cols = Math.max(24, Math.min(96, Math.round(w / 0.45))), rows = Math.max(24, Math.min(200, Math.round(h / 0.45))), cw = w / cols, ch = h / rows;
+  const topY = (anchor.y ?? 0) * h;                                     // 옷 맨 위에서 목 꼭짓점까지 (cm)
+  const bend = (fromTop) => {                                           // 상의: 꼭짓점 위는 뒤로 젖힘 (봉에 잘라 숨기지 않고 봉 뒤에 서 있게)
+    const a = type === 'bottom' ? 0 : Math.min(1, Math.max(0, (topY - fromTop) / HOOD_R));
+    return -HOOD_BACK * a * a * (3 - 2 * a);
+  };
   const plane = (src, dz, field = null, dir = 1) => {
     const tex = new THREE.CanvasTexture(src); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const geo = new THREE.PlaneGeometry(w * CM, h * CM, field ? cols : 40, field ? rows : 1), pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) / (w * CM / 2); pos.setZ(i, (dz + (field ? dir * field[i] : 0) - CURVE * x * x) * CM); }
+    const geo = new THREE.PlaneGeometry(w * CM, h * CM, cols, rows), pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) / (w * CM / 2), fromTop = h / 2 - pos.getY(i) / CM;
+      pos.setZ(i, (dz + (field ? dir * field[i] : 0) + bend(fromTop) - CURVE * x * x) * CM);
+    }
     geo.computeVertexNormals();
     const m = mesh(geo, new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.14 }));
     return m;
   };
   const g = new THREE.Group();
-  const topY = (anchor.y ?? 0) * h, frontSrc = front ?? canvas, frontField = puffField(frontSrc, cols, rows, cw, ch, topY);   // 목 구멍 둘레도 가장자리라 깃처럼 안쪽으로 말린다
+  const frontSrc = front ?? canvas, frontField = puffField(frontSrc, cols, rows, cw, ch, topY);   // 목 구멍 둘레도 가장자리라 깃처럼 안쪽으로 말린다
   const fr = plane(frontSrc, LAYER, frontField, 1);
   g.add(fr);
   const rearSrc = rearOf(canvas), rear = plane(rearSrc, -LAYER, puffField(canvas, cols, rows, cw, ch, topY), -1);   // 등판: 뒤로 부푼 몸통 (옆·뒤에서 두께가 보이게)
@@ -146,10 +156,11 @@ export function garmentMesh(canvas, anchor, type, { front, back } = {}) {
  * root.userData.swivel.rotation.y 를 바꾸면 고리는 봉에 걸린 채 옷만 돈다.
  */
 export function hangOnBar(g, type, mat) {
-  const root = new THREE.Group();
-  root.add(barHook(mat));
-  const swivel = new THREE.Group(); swivel.position.set(0, -STEM * CM, HOOK_R * CM); root.add(swivel);
-  const an = g.userData.anchor, zAt = g.userData.zAt;
+  const root = new THREE.Group(), an = g.userData.anchor, zAt = g.userData.zAt;
+  // 상의 꼭짓점 위로 올라온 부분(모자·뒷깃)이 봉에 닿으면 옷걸이 목을 그만큼 늘린다: 옷 맨 위가 봉 아래에 오게 (봉이 옷을 뚫고 지나가 보이지 않게)
+  const drop = type === 'bottom' ? 0 : Math.max(0, g.userData.size.h / 2 - an.y - (STEM + 2.8) + BAR_R + 0.6), stem = STEM + drop;
+  root.add(barHook(mat, stem));
+  const swivel = new THREE.Group(); swivel.position.set(0, -stem * CM, HOOK_R * CM); root.add(swivel);
   let body;
   if (type === 'bottom') {
     const cx = (an.l + an.r) / 2, waist = Math.max(8, an.r - an.l);
@@ -166,6 +177,6 @@ export function hangOnBar(g, type, mat) {
     g.position.set(-an.x * CM, (body.userData.apex - an.y) * CM, 0);         // 편집에서 찍은 목 꼭짓점 = 옷걸이 꼭짓점
   }
   swivel.add(body, g);
-  root.userData = { swivel, garment: g };
+  root.userData = { swivel, garment: g, drop };
   return root;
 }
