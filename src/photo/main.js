@@ -231,7 +231,7 @@ $('#stage2d').addEventListener('wheel', (e) => { if (!(e.ctrlKey || e.metaKey) |
 const box = $('#prev');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.localClippingEnabled = true;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 box.append(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf3f1ee);
 const ENV = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
