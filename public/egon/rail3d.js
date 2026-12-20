@@ -10,9 +10,10 @@ import { toCanvas, isTransparent, keyWhite, prepare } from './garment.js';
 
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SMALL = matchMedia('(max-width: 600px)').matches;
-const PITCH = 0.085;     // 옆으로 걸린 옷 간격 (m)
-const YAW = -1.12;       // 평소 옷이 옆으로 돌아간 각도 (약 64°)
-const SPREAD = 0.15;     // 앞으로 돈 옷 양옆이 비켜나는 거리 (m)
+const PITCH = 0.13;      // 옆으로 걸린 옷 간격 (m)
+const YAW = -0.7;        // 평소 옷이 옆으로 돌아간 각도 (약 40°). 사진은 정면 한 장뿐이라 더 돌리면 지어낸 옆면이 보인다
+const SPREAD = 0.12;     // 앞으로 돈 옷 오른쪽(뒤에 걸린 옷들)이 비켜나는 거리 (m)
+const SPREAD_L = 0.25;   // 왼쪽(앞에 걸린 옷들)은 소매가 앞으로 돈 옷을 가리지 않게 더 비켜난다. 봉 끝(옷 너머 35cm) 안쪽
 const NO_ANCHOR = { x: 0.5, y: 0, l: 0.3, r: 0.7, sw: 0.8 };
 
 function webglOK() {
@@ -53,8 +54,12 @@ function prepFor(item) {
   const key = item.photo ? `p|${item.photo.front}` : `i|${item.img}|${item.type}|${item.placeholder ? 1 : 0}`;
   if (!prepCache.has(key)) prepCache.set(key, (async () => {
     if (item.photo) {   // ERP에서 편집해 둔 사진
-      const [front, back] = await Promise.all([loadImage(item.photo.front).then(toCanvas), item.photo.back ? loadImage(item.photo.back).then(toCanvas).catch(() => null) : null]);
-      return { canvas: front, front, back, anchor: { ...NO_ANCHOR, ...item.photo.anchor } };
+      const [front, back, depth] = await Promise.all([
+        loadImage(item.photo.front).then(toCanvas),
+        item.photo.back ? loadImage(item.photo.back).then(toCanvas).catch(() => null) : null,
+        item.photo.depth ? loadImage(item.photo.depth).catch(() => null) : null,   // 깊이 지도 (없으면 테두리만 부푼 옷)
+      ]);
+      return { canvas: front, front, back, depth, anchor: { ...NO_ANCHOR, ...item.photo.anchor } };
     }
     if (item.placeholder) return silhouette(item.type);
     const c = toCanvas(await loadImage(item.img));
@@ -177,7 +182,7 @@ class Rail {
         this.rigs.push(g);
         prepFor(item).then(p => {
           if (!p || !this.rigs.includes(g)) return;
-          const gm = garmentMesh(p.canvas, p.anchor, item.type, { front: p.front, back: p.back });
+          const gm = garmentMesh(p.canvas, p.anchor, item.type, { front: p.front, back: p.back, depth: p.depth });
           gm.userData.rigOf = g;
           const L = gm.userData.layers;
           g.tex = { front: { on: L.front.material.map, off: null, src: p.front }, back: L.back ? { on: L.back.material.map, off: null, src: p.back } : null, rear: L.rear ? { on: L.rear.material.map, off: null, src: gm.userData.rearSrc } : null };
@@ -234,7 +239,7 @@ class Rail {
     const f = this.focus;
     for (const g of this.rigs) {
       // 앞으로 돈 옷은 정면, 양옆은 비켜난다
-      const tYaw = f === g ? 0 : YAW, tDx = !f || f === g ? 0 : g.i < f.i ? -SPREAD : SPREAD;
+      const tYaw = f === g ? 0 : YAW, tDx = !f || f === g ? 0 : g.i < f.i ? -SPREAD_L : SPREAD;
       g.yaw += (tYaw - g.yaw) * k8; g.dx += (tDx - g.dx) * k8;
       g.rig.position.x = g.baseX + g.dx;
       const on = f === g;
