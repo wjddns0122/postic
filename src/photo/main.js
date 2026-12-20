@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { cutout } from './cutout.js';
 import { autoAnchor, applyEdits, finish } from './garment.js';
+import { depthOf, cropDepth } from './depth.js';
 import { CM, wireMaterial, garmentMesh, hangOnBar } from './hang3d.js';
 import { erp } from '../erp/client';
 
@@ -10,11 +11,17 @@ const BUCKET = 'garments';
 
 const $ = (s) => document.querySelector(s);
 const ed = $('#ed'), ex = ed.getContext('2d');
-const st = { src: null, type: 'top', anchor: null, erase: [], mode: 'move', id: null, shown: null, eh: true };
+const st = { src: null, type: 'top', anchor: null, erase: [], mode: 'move', id: null, shown: null, eh: true, depth: null, depthJob: null };
 const status = (t) => { $('#status').textContent = t; window.__status = t; };
 window.__st = st;
 
 /* ---------- 사진 넣기 ---------- */
+// 깊이 지도: 누끼가 나오면 뒤에서 한 번 만든다 (옷 모양 편집과 상관없이 같은 사진이면 그대로). 다 되면 3D 미리보기에 굴곡이 생긴다
+function startDepth() {
+  const src = st.src; st.depth = null;
+  st.depthJob = depthOf(src).then((d) => { if (st.src === src) { st.depth = d; schedule3d(); } return d; })
+    .catch((e) => { console.warn('depth', e); return null; });   // 깊이가 없어도 저장은 된다 (테두리만 부푼 옷)
+}
 async function loadImage(blobOrUrl, opts = {}) {
   try {
     status('사진 여는 중…');
@@ -25,7 +32,7 @@ async function loadImage(blobOrUrl, opts = {}) {
     const c = await cutout(img, (p, m) => status(`${m} ${(p * 100) | 0}%`));
     st.orig = document.createElement('canvas'); st.orig.width = c.width; st.orig.height = c.height;   // 되살리기용 원본 (누끼와 같은 크기, 흰 바탕)
     { const ox = st.orig.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, c.width, c.height); ox.drawImage(img, 0, 0, c.width, c.height); }
-    st.src = c; zoom2d = 1; st.id = null; st.erase = []; clearHistory();
+    st.src = c; zoom2d = 1; st.id = null; st.erase = []; clearHistory(); startDepth();
     if (opts.type) setType(opts.type, false);
     st.anchor = autoAnchor(c, st.type);
     status('누끼 완료. 손볼 곳을 고치고 ‘저장’을 눌러요.');
@@ -249,7 +256,7 @@ function build3d() {
   if (!st.src) return;
   const prep = finish(st.src, edit(), st.type, st.orig); if (!prep) return;
   if (rig) { scene.remove(rig); rig.traverse((o) => { o.geometry?.dispose(); }); }
-  const g = garmentMesh(prep.canvas, prep.anchor, st.type, { front: prep.front, back: prep.back });
+  const g = garmentMesh(prep.canvas, prep.anchor, st.type, { front: prep.front, back: prep.back, depth: st.depth ? cropDepth(st.depth, prep.box, st.src.width) : null });
   rig = hangOnBar(g, st.type, wire); scene.add(rig); rig.userData.swivel.rotation.y = yaw; rig.updateMatrixWorld(true);
   const { h } = g.userData.size, foot = g.localToWorld(new THREE.Vector3(0, -h * CM / 2, 0));
   const top = 0.03, bottom = foot.y;   // 봉 위 ~ 옷 밑단
@@ -288,8 +295,10 @@ $('#save').addEventListener('click', async () => {
   try {
     const prep = finish(st.src, edit(), st.type, st.orig);
     if (!prep) throw new Error('남은 옷이 없어요. 지운 부분을 되돌려 주세요.');
+    if (!st.depth && st.depthJob) { status('입체(깊이) 만드는 중… (처음 한 번은 모델을 받느라 조금 걸려요)'); await st.depthJob; status('저장하는 중…'); }
+    const depth = st.depth ? cropDepth(st.depth, prep.box, st.src.width) : null;
     const v = Date.now(), photo = { v, anchor: prep.anchor, edit: edit(), back: null };
-    const files = { full: [scaled(prep.canvas, 1400), 'image/webp'], front: [scaled(prep.front, 1400), 'image/webp'], back: prep.back ? [scaled(prep.back, 1400), 'image/webp'] : null, cut: [st.src, 'image/webp'], orig: st.orig ? [st.orig, 'image/jpeg'] : null };
+    const files = { full: [scaled(prep.canvas, 1400), 'image/webp'], front: [scaled(prep.front, 1400), 'image/webp'], back: prep.back ? [scaled(prep.back, 1400), 'image/webp'] : null, depth: depth ? [depth, 'image/webp'] : null, cut: [st.src, 'image/webp'], orig: st.orig ? [st.orig, 'image/jpeg'] : null };
     for (const [k, f] of Object.entries(files)) {
       if (!f) continue;
       const blob = await toBlob(f[0], f[1], f[1] === 'image/jpeg' ? 0.9 : 0.92);
@@ -302,7 +311,7 @@ $('#save').addEventListener('click', async () => {
     const { error } = await erp.rpc('erp_set_photo', { p_product: product.id, p_type: st.type, p_photo: photo });
     if (error) throw error;
     const old = product.photo; product.photo = photo; product.garment_type = st.type;
-    const stale = old ? ['full', 'front', 'back', 'cut', 'orig'].map((k) => old[k]).filter((x) => x && !Object.values(photo).includes(x)) : [];
+    const stale = old ? ['full', 'front', 'back', 'depth', 'cut', 'orig'].map((k) => old[k]).filter((x) => x && !Object.values(photo).includes(x)) : [];
     if (stale.length) await erp.storage.from(BUCKET).remove(stale);   // 예전 사진 정리 (실패해도 저장은 된 것)
     status('저장했어요. 손님 사이트 행거에 바로 걸려요.');
   } catch (e) {
@@ -333,6 +342,7 @@ async function boot() {
       st.src = await fetchCanvas(data.photo.cut);
       st.orig = data.photo.orig ? await fetchCanvas(data.photo.orig) : null;
       if (st.orig && (st.orig.width !== st.src.width || st.orig.height !== st.src.height)) st.orig = null;
+      startDepth();
       const ed = data.photo.edit ?? {};
       st.anchor = { ...autoAnchor(st.src, st.type), ...ed }; st.erase = ed.erase ?? []; st.eh = ed.eraseHanger !== false; $('#eh').checked = st.eh;
       zoom2d = 1; clearHistory(); $('#auto').disabled = false; $('#save').disabled = !canSave; redraw(true);

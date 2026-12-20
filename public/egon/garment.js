@@ -231,7 +231,7 @@ export function finish(c, anchor, type = 'top', orig = null) {
     shoulder.push([dx / ow, (Math.max(tl ?? 0, tr ?? 0) - ny) / oh]);
   }
   return {
-    canvas: out, front, back,
+    canvas: out, front, back, box: { x: x0, y: y0, w: ow, h: oh },   // box: 누끼에서 옷을 잘라 낸 자리 (깊이 지도도 똑같이 자른다)
     anchor: { shoulder, x: (anchor.x - x0) / ow, y: Math.max(0, (type === 'bottom' ? anchor.cut : ny) - y0) / oh, l: (anchor.l - x0) / ow, r: (anchor.r - x0) / ow, sw: sl < 0 ? 1 : (sr - sl + 1) / ow },
   };
 }

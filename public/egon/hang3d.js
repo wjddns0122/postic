@@ -74,6 +74,7 @@ export const PUFF_R = 9;            // 옷 가장자리에서 이만큼(cm) 들�
 export const PUFF_TOP = 10;         // 목 꼭짓점에서 이만큼(cm) 내려와야 다 부푼다. 모자·깃·목 구멍 둘레는 납작하게 둬야 뒤판과 어긋나 깨져 보이지 않는다
 export const HOOD_BACK = 1.4;        // 목 꼭짓점 위(모자·뒷깃)는 이만큼(cm) 뒤로 젖힌다. 모자는 뒷목에 붙어 있어서 옷걸이 목(철사)보다 뒤에 선다
 export const HOOD_R = 4;            // 꼭짓점에서 이만큼(cm) 올라가며 다 젖힌다
+export const DEPTH_CM = 6;          // 사진 깊이 지도(편집에서 저장)로 앞판에 주는 굴곡 (cm): 밝을수록 앞. 모자 테두리는 앞으로, 안쪽은 들어간다
 
 /** 옷 모양(알파)을 격자 (cols+1)×(rows+1)로 줄여 가장자리까지 거리를 재고, 둥근 단면의 두께(cm)로 바꾼다. 격자 = PlaneGeometry 꼭짓점 순서 */
 function puffField(src, cols, rows, cw, ch, topY) {
@@ -97,6 +98,19 @@ function puffField(src, cols, rows, cw, ch, topY) {
   return d;
 }
 
+/** 깊이 지도 → 앞판 굴곡(cm). 옷 안쪽 값으로 0~1 정규화하고, 가장자리로 갈수록 둥근 단면(puffField)을 따라 0으로 모은다 */
+function depthField(depth, src, cols, rows, cw, ch) {
+  const nx = cols + 1, ny = rows + 1, c = document.createElement('canvas'); c.width = nx; c.height = ny;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(depth, 0, 0, nx, ny);
+  const dd = x.getImageData(0, 0, nx, ny).data, prof = puffField(src, cols, rows, cw, ch, -1e9), vals = [];
+  for (let i = 0; i < prof.length; i++) if (prof[i] > 0.3) vals.push(dd[i * 4]);
+  if (vals.length < 16) return null;
+  vals.sort((p, q) => p - q);
+  const lo = vals[(vals.length * 0.03) | 0], hi = vals[(vals.length * 0.97) | 0];
+  for (let i = 0; i < prof.length; i++) prof[i] = (prof[i] / PUFF) * (0.8 + DEPTH_CM * Math.max(0, Math.min(1, (dd[i * 4] - lo) / Math.max(1, hi - lo))));
+  return prof;
+}
+
 /** 등판 무늬: 사진을 흐리고 어둡게 (단추·로고가 뒤에 비치지 않게, 옷 색만). 윤곽은 사진 그대로 */
 function rearOf(src) {
   const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
@@ -106,14 +120,16 @@ function rearOf(src) {
   return c;
 }
 
-export function garmentMesh(canvas, anchor, type, { front, back } = {}) {
+export function garmentMesh(canvas, anchor, type, { front, back, depth } = {}) {
   const iw = canvas.width, ih = canvas.height;
   const maxW = type === 'bottom' ? 44 : 54, maxH = 105;
   const s = Math.min(maxW / iw, maxH / ih), w = iw * s, h = ih * s;
   const cols = Math.max(24, Math.min(96, Math.round(w / 0.45))), rows = Math.max(24, Math.min(200, Math.round(h / 0.45))), cw = w / cols, ch = h / rows;
   const topY = (anchor.y ?? 0) * h;                                     // 옷 맨 위에서 목 꼭짓점까지 (cm)
+  const frontSrc = front ?? canvas;
+  const dField = depth ? depthField(depth, frontSrc, cols, rows, cw, ch) : null;   // 깊이 지도가 있으면 모자 굴곡이 사진에서 나온다 (뒤로 젖히지 않는다)
   const bend = (fromTop) => {                                           // 상의: 꼭짓점 위는 뒤로 젖힘 (봉에 잘라 숨기지 않고 봉 뒤에 서 있게)
-    const a = type === 'bottom' ? 0 : Math.min(1, Math.max(0, (topY - fromTop) / HOOD_R));
+    const a = type === 'bottom' || dField ? 0 : Math.min(1, Math.max(0, (topY - fromTop) / HOOD_R));
     return -HOOD_BACK * a * a * (3 - 2 * a);
   };
   const plane = (src, dz, field = null, dir = 1) => {
@@ -128,7 +144,7 @@ export function garmentMesh(canvas, anchor, type, { front, back } = {}) {
     return m;
   };
   const g = new THREE.Group();
-  const frontSrc = front ?? canvas, frontField = puffField(frontSrc, cols, rows, cw, ch, topY);   // 목 구멍 둘레도 가장자리라 깃처럼 안쪽으로 말린다
+  const frontField = dField ?? puffField(frontSrc, cols, rows, cw, ch, topY);   // 목 구멍 둘레도 가장자리라 깃처럼 안쪽으로 말린다
   const fr = plane(frontSrc, LAYER, frontField, 1);
   g.add(fr);
   const rearSrc = rearOf(canvas), rear = plane(rearSrc, -LAYER, puffField(canvas, cols, rows, cw, ch, topY), -1);   // 등판: 뒤로 부푼 몸통 (옆·뒤에서 두께가 보이게)
